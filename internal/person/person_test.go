@@ -1,0 +1,172 @@
+package person
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+)
+
+func TestDateFormat(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"1894-10-14", "14 October 1894"},
+		{"1900-05", "May 1900"},
+		{"1900", "1900"},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := Date(c.in).Format(); got != c.want {
+			t.Errorf("Date(%q).Format() = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestDateYear(t *testing.T) {
+	if got := Date("1894-10-14").Year(); got != "1894" {
+		t.Errorf("Year() = %q", got)
+	}
+	if got := Date("").Year(); got != "" {
+		t.Errorf("Year() of empty = %q", got)
+	}
+}
+
+func TestDateValidate(t *testing.T) {
+	for _, ok := range []string{"", "1894", "1894-10", "1894-10-14"} {
+		if err := Date(ok).Validate(); err != nil {
+			t.Errorf("Date(%q).Validate() = %v, want nil", ok, err)
+		}
+	}
+	for _, bad := range []string{"14/10/1894", "1894-13-01", "1894-10-32", "October 1894", "1894-1-1"} {
+		if err := Date(bad).Validate(); err == nil {
+			t.Errorf("Date(%q).Validate() = nil, want error", bad)
+		}
+	}
+}
+
+func load(t *testing.T) *Register {
+	t.Helper()
+	reg, err := Load("testdata/people")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func ids(ps []*Person) string {
+	var s []string
+	for _, p := range ps {
+		s = append(s, p.ID.String())
+	}
+	return strings.Join(s, ",")
+}
+
+func TestLoad(t *testing.T) {
+	reg := load(t)
+	if got := ids(reg.People); got != "0,1,2,3" {
+		t.Errorf("People = %s, want 0,1,2,3 (sorted by id)", got)
+	}
+	ada, ok := reg.Get(0)
+	if !ok {
+		t.Fatal("Get(0) missing")
+	}
+	if ada.Name != "Ada Example" || ada.Short != "Ada" {
+		t.Errorf("names = %q, %q", ada.Name, ada.Short)
+	}
+	if ada.Born.Date != "1894-10-14" || ada.Born.Place != "Errol" {
+		t.Errorf("Born = %+v", ada.Born)
+	}
+	if ada.Died.Date != "1978-12-25" {
+		t.Errorf("Died = %+v", ada.Died)
+	}
+	if len(ada.Parents) != 2 || ada.Parents[0] != 1 || ada.Parents[1] != 2 {
+		t.Errorf("Parents = %v", ada.Parents)
+	}
+	if !strings.Contains(ada.Bio, "**engineer**") {
+		t.Errorf("Bio = %q", ada.Bio)
+	}
+	if len(ada.Resources) != 1 || ada.Resources[0].File != "files/talk.pdf" {
+		t.Errorf("Resources = %+v", ada.Resources)
+	}
+	if len(ada.Albums) != 1 || ada.Albums[0].Photos[0].Caption != "Ada as a baby" {
+		t.Errorf("Albums = %+v", ada.Albums)
+	}
+}
+
+func TestFamily(t *testing.T) {
+	reg := load(t)
+	get := func(id pid.ID) *Person {
+		p, ok := reg.Get(id)
+		if !ok {
+			t.Fatalf("Get(%d) missing", id)
+		}
+		return p
+	}
+
+	ada := reg.Family(get(0))
+	if got := ids(ada.Parents); got != "1,2" {
+		t.Errorf("Ada parents = %s, want 1,2 (in listed order)", got)
+	}
+	if got := ids(ada.Siblings); got != "3" {
+		t.Errorf("Ada siblings = %s, want 3", got)
+	}
+	if len(ada.Children) != 0 || len(ada.Spouses) != 0 {
+		t.Errorf("Ada children/spouses = %v/%v, want none", ids(ada.Children), len(ada.Spouses))
+	}
+
+	father := reg.Family(get(1))
+	if got := ids(father.Children); got != "3,0" {
+		t.Errorf("father children = %s, want 3,0 (by birth date)", got)
+	}
+	if len(father.Spouses) != 1 || father.Spouses[0].Person.ID != 2 || father.Spouses[0].Marriage.Date != "1890-04-30" {
+		t.Errorf("father spouses = %+v", father.Spouses)
+	}
+
+	mother := reg.Family(get(2))
+	if len(mother.Spouses) != 1 || mother.Spouses[0].Person.ID != 1 || mother.Spouses[0].Marriage.Date != "1890-04-30" {
+		t.Errorf("mother spouses (derived from father's record) = %+v", mother.Spouses)
+	}
+	if got := ids(mother.Children); got != "3,0" {
+		t.Errorf("mother children = %s, want 3,0", got)
+	}
+
+	jean := reg.Family(get(3))
+	if got := ids(jean.Siblings); got != "0" {
+		t.Errorf("Jean siblings = %s, want 0", got)
+	}
+}
+
+func writeRegister(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestLoadErrors(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"unknown parent", map[string]string{"0.yaml": "name: A\nparents: [7]\n"}, "parent 7"},
+		{"bad filename", map[string]string{"u.yaml": "name: A\n"}, "u.yaml"},
+		{"bad date", map[string]string{"0.yaml": "name: A\nborn: {date: 14/10/1894}\n"}, "date"},
+		{"no name", map[string]string{"0.yaml": "short: A\n"}, "name"},
+		{"self parent", map[string]string{"0.yaml": "name: A\nparents: [0]\n"}, "parent"},
+		{"unknown spouse", map[string]string{"0.yaml": "name: A\nmarriages: [{spouse: 9}]\n"}, "spouse 9"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := Load(writeRegister(t, c.files))
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("Load() error = %v, want one mentioning %q", err, c.want)
+			}
+		})
+	}
+}

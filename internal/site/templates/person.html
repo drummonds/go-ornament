@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.P.Name}}</title>
+{{with .P.Summary}}<meta name="description" content="{{.}}">{{end}}
+<link rel="stylesheet" href="../style.css">
+<link rel="icon" href="../favicon.svg">
+</head>
+<body>
+<header class="site"><a href="../">Lives</a></header>
+<main>
+<article class="person">
+<header>
+<h1>{{.P.Name}}</h1>
+{{with .P.Lifespan}}<p class="lifespan">{{.}}</p>{{end}}
+{{with .P.Summary}}<p class="summary">{{.}}</p>{{end}}
+</header>
+
+<aside class="facts">
+<dl>
+{{with .P.Born}}{{if or .Date .Place}}<dt>Born</dt><dd>{{.Date.Format}}{{if and .Date .Place}}<br>{{end}}{{.Place}}</dd>{{end}}{{end}}
+{{with .P.Died}}{{if or .Date .Place}}<dt>Died</dt><dd>{{.Date.Format}}{{if and .Date .Place}}<br>{{end}}{{.Place}}</dd>{{end}}{{end}}
+{{with .P.Buried}}{{if or .Date .Place}}<dt>Buried</dt><dd>{{.Date.Format}}{{if and .Date .Place}}<br>{{end}}{{.Place}}</dd>{{end}}{{end}}
+{{with .Family.Parents}}<dt>Parents</dt><dd>{{range .}}<a href="../{{.ID}}/">{{.Label}}</a><br>{{end}}</dd>{{end}}
+{{with .Family.Spouses}}<dt>Married</dt><dd>{{range .}}<a href="../{{.Person.ID}}/">{{.Person.Label}}</a>{{with .Marriage.Date.Year}} ({{.}}){{end}}<br>{{end}}</dd>{{end}}
+{{with .Family.Siblings}}<dt>Siblings</dt><dd>{{range .}}<a href="../{{.ID}}/">{{.Label}}</a><br>{{end}}</dd>{{end}}
+{{with .Family.Children}}<dt>Children</dt><dd>{{range .}}<a href="../{{.ID}}/">{{.Label}}</a><br>{{end}}</dd>{{end}}
+</dl>
+</aside>
+
+{{with .Bio}}<section class="bio">{{.}}</section>{{end}}
+
+{{if or .Family.Parents .Family.Spouses .Family.Siblings .Family.Children}}
+<section class="family">
+<h2>Family</h2>
+<table>
+<tbody>
+{{range .Family.Parents}}<tr><th>Parent</th><td><a href="../{{.ID}}/">{{.Name}}</a></td><td class="years">{{.Years}}</td></tr>
+{{end}}{{range .Family.Spouses}}<tr><th>Spouse</th><td><a href="../{{.Person.ID}}/">{{.Person.Name}}</a>{{with .Marriage.Date.Format}}, married {{.}}{{end}}{{with .Marriage.Place}} at {{.}}{{end}}</td><td class="years">{{.Person.Years}}</td></tr>
+{{end}}{{range .Family.Siblings}}<tr><th>Sibling</th><td><a href="../{{.ID}}/">{{.Name}}</a></td><td class="years">{{.Years}}</td></tr>
+{{end}}{{range .Family.Children}}<tr><th>Child</th><td><a href="../{{.ID}}/">{{.Name}}</a></td><td class="years">{{.Years}}</td></tr>
+{{end}}</tbody>
+</table>
+</section>
+{{end}}
+
+{{range .Albums}}
+<section class="album">
+<h2>{{.Title}}</h2>
+<ul class="photos">
+{{range .Photos}}<li><figure><img src="{{.Src}}" alt="{{.Caption}}" loading="lazy"><figcaption>{{.Caption}}{{with .Credit}} <small>{{.}}</small>{{end}}</figcaption></figure></li>
+{{end}}</ul>
+</section>
+{{end}}
+
+{{with .Resources}}
+<section class="resources">
+<h2>Documents</h2>
+<ul>
+{{range .}}<li><a href="{{.Href}}">{{.Title}}</a> <span class="kind">{{.Kind}}</span>{{with .Note}} — {{.}}{{end}}</li>
+{{end}}</ul>
+</section>
+{{end}}
+
+{{with .P.Links}}
+<section class="links">
+<h2>Elsewhere</h2>
+<ul>
+{{range .}}<li><a href="{{.URL}}">{{.Title}}</a></li>
+{{end}}</ul>
+</section>
+{{end}}
+
+{{with .Sources}}
+<section class="sources">
+<h2>Sources</h2>
+<ol>
+{{range .}}<li>{{.}}</li>
+{{end}}</ol>
+</section>
+{{end}}
+</article>
+</main>
+<footer>Record <code>{{.P.ID}}</code>. Built by <a href="https://git.bytestone.uk/hum3/life-weaver">life-weaver</a>.</footer>
+</body>
+</html>

@@ -1,0 +1,13 @@
+name: John Drummond, 10th of Megginch, 15th Baron Strange
+short: John Drummond
+summary: The only son; later 15th Baron Strange, and father of Cherry Drummond, Victoria's biographer.
+born:
+  date: 1900-05-06
+died:
+  date: 1982-04-13
+parents: [1, 2]
+links:
+  - title: Wikipedia
+    url: https://en.wikipedia.org/wiki/John_Drummond,_15th_Baron_Strange
+sources:
+  - thepeerage.com, person 58570, citing Burke's Peerage 2003.

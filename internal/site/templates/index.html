@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lives</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg">
+</head>
+<body>
+<header class="site"><a href="./">Lives</a></header>
+<main>
+<h1>Lives</h1>
+<p>A record and a life history for each person, one page each.</p>
+<ul class="people">
+{{range .People}}<li><a href="{{.ID}}/">{{.Name}}</a>{{with .Years}} <span class="years">{{.}}</span>{{end}}{{with .Summary}} — {{.}}{{end}}</li>
+{{end}}</ul>
+</main>
+<footer>Built by <a href="https://git.bytestone.uk/hum3/life-weaver">life-weaver</a>.</footer>
+</body>
+</html>

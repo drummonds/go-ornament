@@ -1,0 +1,118 @@
+package site
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"git.bytestone.uk/hum3/life-weaver/internal/person"
+)
+
+func build(t *testing.T) string {
+	t.Helper()
+	reg, err := person.Load("testdata/site/people")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	if err := Build(reg, "testdata/site", out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func wantAll(t *testing.T, name, body string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(body, w) {
+			t.Errorf("%s lacks %q", name, w)
+		}
+	}
+}
+
+func TestBuildIndex(t *testing.T) {
+	out := build(t)
+	idx := read(t, filepath.Join(out, "index.html"))
+	wantAll(t, "index.html", idx, `href="0/"`, `href="1/"`, "Ada Example", "1894", "1978")
+	for _, asset := range []string{"style.css", "favicon.svg"} {
+		if _, err := os.Stat(filepath.Join(out, asset)); err != nil {
+			t.Errorf("%s missing", asset)
+		}
+	}
+	wantAll(t, "index.html", idx, `<link rel="icon" href="favicon.svg">`)
+}
+
+func TestBuildPersonPage(t *testing.T) {
+	out := build(t)
+	page := read(t, filepath.Join(out, "0", "index.html"))
+	wantAll(t, "0/index.html", page,
+		"<title>Ada Example</title>",
+		"14 October 1894", "Errol",
+		"25 December 1978", "Burgess Hill",
+		"Example Castle",
+		`href="../1/"`, "Malcolm Example",
+		"<strong>engineer</strong>",
+		`href="talk/"`, "Talk script",
+		`href="talk.pdf"`, "Slides",
+		`src="photo.jpg"`, "Ada as a baby", "© Example Family",
+		`href="https://en.wikipedia.org/wiki/Example"`,
+		"A book.",
+	)
+	father := read(t, filepath.Join(out, "1", "index.html"))
+	wantAll(t, "1/index.html", father, `href="../0/"`, "Ada Example")
+}
+
+func TestBuildCopiesFiles(t *testing.T) {
+	out := build(t)
+	for _, f := range []struct{ src, dst string }{
+		{"testdata/site/files/talk.pdf", "0/talk.pdf"},
+		{"testdata/site/files/photo.jpg", "0/photo.jpg"},
+	} {
+		src, _ := os.ReadFile(f.src)
+		dst, err := os.ReadFile(filepath.Join(out, f.dst))
+		if err != nil {
+			t.Errorf("%s: %v", f.dst, err)
+			continue
+		}
+		if !bytes.Equal(src, dst) {
+			t.Errorf("%s differs from %s", f.dst, f.src)
+		}
+	}
+}
+
+func TestBuildRendersMarkdownResource(t *testing.T) {
+	out := build(t)
+	talk := read(t, filepath.Join(out, "0", "talk", "index.html"))
+	wantAll(t, "0/talk/index.html", talk, "<title>Talk script</title>", "<h2", "Welcome", `href="../"`, "Ada Example")
+}
+
+func TestBuildMissingFile(t *testing.T) {
+	dir := t.TempDir()
+	people := filepath.Join(dir, "people")
+	if err := os.MkdirAll(people, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	record := "name: A\nresources: [{title: X, file: files/none.pdf}]\n"
+	if err := os.WriteFile(filepath.Join(people, "0.yaml"), []byte(record), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := person.Load(people)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = Build(reg, dir, t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "none.pdf") {
+		t.Errorf("Build() error = %v, want one naming the missing file", err)
+	}
+}
