@@ -34,3 +34,4 @@ Milestones for i.bytestone.uk. Items become forge issues labelled
 
 - Suggesting a correction or an addition to a record.
 - Accounts, provenance of every edit, and review before publication.
+- A signed-in user has their own place in the register; from it, kinship diagrams to any person, drawn in the browser (wasm).
