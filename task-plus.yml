@@ -16,3 +16,5 @@ pages_deploy:
   - type: rsync
     site: i
     dir: site
+maturity:
+  code: 1
