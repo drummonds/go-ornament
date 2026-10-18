@@ -97,6 +97,30 @@ func TestBuildRendersMarkdownResource(t *testing.T) {
 	wantAll(t, "0/talk/index.html", talk, "<title>Talk script</title>", "<h2", "Welcome", `href="../"`, "Ada Example")
 }
 
+func TestBuildPublishesDirectoryResource(t *testing.T) {
+	out := build(t)
+	page := read(t, filepath.Join(out, "0", "index.html"))
+	wantAll(t, "0/index.html", page, `href="deck/"`, "Deck", "in the browser")
+	for _, f := range []string{"0/deck/index.html", "0/deck/images/x.png"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+}
+
+func TestBuildTwiceIntoSameDir(t *testing.T) {
+	reg, err := person.Load("testdata/site/people")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	for i := 0; i < 2; i++ {
+		if err := Build(reg, "testdata/site", out); err != nil {
+			t.Fatalf("build %d: %v", i+1, err)
+		}
+	}
+}
+
 func TestBuildMissingFile(t *testing.T) {
 	dir := t.TempDir()
 	people := filepath.Join(dir, "people")

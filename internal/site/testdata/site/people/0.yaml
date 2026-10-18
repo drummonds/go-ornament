@@ -18,6 +18,9 @@ resources:
   - title: Slides
     file: files/talk.pdf
     note: PDF
+  - title: Deck
+    file: files/deck
+    note: in the browser
 albums:
   - title: Family photographs
     photos:

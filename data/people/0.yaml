@@ -112,6 +112,9 @@ resources:
     file: ../victoria-drummond-lecture/lecture.md
     note: the spoken script, about thirty minutes
   - title: Lecture slides
+    file: ../victoria-drummond-lecture/build/deck
+    note: in the browser; F for full screen, P for the presenter view with the speaker notes
+  - title: Lecture slides
     file: ../victoria-drummond-lecture/build/slides.pdf
   - title: Lecture slides
     file: ../victoria-drummond-lecture/build/slides.pptx

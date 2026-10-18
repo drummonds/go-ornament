@@ -33,10 +33,10 @@ tasks:
     cmds:
       - go run ./cmd/life-weaver build -people data/people -root . -out site
   lecture:
-    desc: Build the Victoria Drummond lecture's deck (HTML, PDF, PPTX, notes) in the sibling repo
+    desc: Build the Victoria Drummond lecture's deck (HTML bundle, PDF, PPTX, notes) in the sibling repo
     dir: '{{.LECTURE}}'
     cmds:
-      - task slides pdf notes pptx
+      - task slides pdf notes pptx deck
   site:
     desc: Build the lecture outputs, then the site
     cmds:

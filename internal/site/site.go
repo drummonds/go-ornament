@@ -106,7 +106,17 @@ func buildPerson(reg *person.Register, p *person.Person, root, dir string) error
 	}
 	for _, r := range p.Resources {
 		rv := resourceView{Title: r.Title, Note: r.Note}
-		if strings.EqualFold(filepath.Ext(r.File), ".md") {
+		info, err := os.Stat(filepath.Join(root, r.File))
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			name, err := publishDir(root, r.File, dir)
+			if err != nil {
+				return err
+			}
+			rv.Href, rv.Kind = name+"/", "web page"
+		} else if strings.EqualFold(filepath.Ext(r.File), ".md") {
 			slug := strings.TrimSuffix(filepath.Base(r.File), filepath.Ext(r.File))
 			if err := buildDocument(p, r, filepath.Join(root, r.File), filepath.Join(dir, slug)); err != nil {
 				return err
@@ -160,6 +170,17 @@ func publish(root, file, dir string) (string, error) {
 		return "", err
 	}
 	return name, os.WriteFile(filepath.Join(dir, name), b, 0o644)
+}
+
+// publishDir copies the directory root/file, a web page with its own
+// index.html and assets, into dir under its base name and returns that name.
+func publishDir(root, file, dir string) (string, error) {
+	name := filepath.Base(file)
+	dst := filepath.Join(dir, name)
+	if err := os.RemoveAll(dst); err != nil {
+		return "", err
+	}
+	return name, os.CopyFS(dst, os.DirFS(filepath.Join(root, file)))
 }
 
 func markdown(src string) (template.HTML, error) {

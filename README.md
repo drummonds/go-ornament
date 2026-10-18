@@ -33,7 +33,7 @@ repo root, so a record may draw on a sibling checkout.
 | `marriages` | `spouse` ID, `date`, `place`; recorded once, shown on both pages |
 | `bio` | Markdown, the life story |
 | `albums` | Titled sets of photographs: `file`, `caption`, `credit` |
-| `resources` | Documents: `title`, `file`, `note`. Markdown becomes a page, anything else a download |
+| `resources` | Documents: `title`, `file`, `note`. Markdown becomes a page; a directory (a web page with its `index.html` and assets) is published as it is; anything else is a download |
 | `links` | Pages elsewhere |
 | `sources` | Markdown lines |
 

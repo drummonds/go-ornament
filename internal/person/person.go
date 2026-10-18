@@ -34,7 +34,9 @@ type Album struct {
 }
 
 // Resource is a document about the person that the site publishes: a
-// Markdown file becomes a page, anything else is offered for download.
+// Markdown file becomes a page, a directory (a web page with its own
+// index.html and assets) is published as it is, anything else is offered
+// for download.
 type Resource struct {
 	Title string `yaml:"title"`
 	File  string `yaml:"file"`
