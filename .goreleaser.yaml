@@ -1,0 +1,38 @@
+version: 2
+project_name: life-weaver
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - main: ./cmd/life-weaver
+    binary: life-weaver
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - formats:
+      - tar.gz
+
+gitea_urls:
+  api: https://git.bytestone.uk/api/v1
+  download: https://git.bytestone.uk
+
+release:
+  gitea:
+    owner: hum3
+    name: life-weaver
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"

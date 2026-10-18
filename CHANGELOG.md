@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Person IDs: integers written as lower-case Crockford base32 in URLs and
+  file names; `life-weaver id` converts either way.
+- Person records as `data/people/<id>.yaml`: names, birth, death and
+  burial, parents, marriages, a Markdown biography, photograph albums,
+  documents, links and sources. Children, siblings and the other side of
+  a marriage are derived.
+- `life-weaver build` renders the register as a static site: an index, a
+  page per person with an infobox and family table, albums, documents
+  (Markdown rendered as pages, the rest offered for download).
+- The first records: Victoria Drummond, her parents and her three
+  siblings, with the lecture (script, slides as PDF and PowerPoint, notes)
+  from the sibling `victoria-drummond-lecture` repo.

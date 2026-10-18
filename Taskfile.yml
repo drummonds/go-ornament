@@ -1,0 +1,57 @@
+version: '3'
+
+vars:
+  LECTURE: ../victoria-drummond-lecture
+
+tasks:
+  fmt:
+    desc: Format Go code
+    cmds:
+      - go fmt ./...
+  vet:
+    desc: Vet Go code
+    cmds:
+      - go vet ./...
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - golangci-lint run ./...
+  test:
+    desc: Run the tests
+    cmds:
+      - go test ./...
+  check:
+    desc: fmt, vet, lint, test
+    cmds:
+      - task: fmt
+      - task: vet
+      - task: lint
+      - task: test
+
+  build:
+    desc: Build the site from data/people into site/
+    cmds:
+      - go run ./cmd/life-weaver build -people data/people -root . -out site
+  lecture:
+    desc: Build the Victoria Drummond lecture's deck (HTML, PDF, PPTX, notes) in the sibling repo
+    dir: '{{.LECTURE}}'
+    cmds:
+      - task slides pdf notes pptx
+  site:
+    desc: Build the lecture outputs, then the site
+    cmds:
+      - task: lecture
+      - task: build
+  serve:
+    desc: Serve site/ locally for preview
+    cmds:
+      - task-plus pages -site i
+
+  docs:build:
+    desc: Render the project docs into docs/
+    cmds:
+      - task-plus md2html --file index.md --dst docs
+  clean:
+    desc: Remove build output
+    cmds:
+      - rm -rf site docs/*.html
