@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-10-19
+
+ - First life: Victoria Drummond and her family, with the lecture, on i.bytestone.uk
+
 ### Added
 
 - Person IDs: integers written as lower-case Crockford base32 in URLs and
