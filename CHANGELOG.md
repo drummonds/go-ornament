@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `life-weaver build` renders the register as a static site: an index, a
   page per person with an infobox and family table, albums, documents
   (Markdown rendered as pages, the rest offered for download).
+- A resource may be a directory: a web page with its own `index.html` and
+  assets, published under the person as it is.
 - The first records: Victoria Drummond, her parents and her three
-  siblings, with the lecture (script, slides as PDF and PowerPoint, notes)
-  from the sibling `victoria-drummond-lecture` repo.
+  siblings, with the lecture (script; slides in the browser with Marp's
+  presenter view, as PDF and as PowerPoint; notes) from the sibling
+  `victoria-drummond-lecture` repo.
