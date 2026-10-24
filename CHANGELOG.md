@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-10-24
+
+ - The records and the files they name are the bytestone archive on the NAS (`/volume1/H3Archive/bytestone`: `people/`, `deposits/`, `items/`, `renditions/`), the primary store; the repo keeps only the builder. `life-weaver build -archive DIR` replaces `-people` and `-root`; the laptop builds from a mirror of the register and deposits (`task archive:pull`, `archive:push`, `deposit:lecture`). Design in `docs/archive.md`; `data/people` from the repo: the records live in the archive
+
+### Changed
+
+- The records and the files they name are the bytestone archive on the NAS (`/volume1/H3Archive/bytestone`: `people/`, `deposits/`, `items/`, `renditions/`), the primary store; the repo keeps only the builder. `life-weaver build -archive DIR` replaces `-people` and `-root`; the laptop builds from a mirror of the register and deposits (`task archive:pull`, `archive:push`, `deposit:lecture`). Design in `docs/archive.md` (#22)
+
+### Removed
+
+- `data/people` from the repo: the records live in the archive (#22)
+
 ## [0.2.0] - 2026-10-19
 
 ## [0.1.0] - 2026-10-19
