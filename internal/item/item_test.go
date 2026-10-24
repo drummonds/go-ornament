@@ -39,10 +39,13 @@ func open(t *testing.T, dir string) *Items {
 
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 
-// bag is a BagIt bag as bytestone-scan writes one, as the tar the scanner
-// deposits: payload is data/<name> → bytes. tags, if given, replaces a
-// tag file after the manifests are made (to corrupt one).
-func bag(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) []byte {
+// file is one entry of a deposit tar.
+type file struct{ name, body string }
+
+// bagFiles is a BagIt bag as bytestone-scan writes one, relative to the
+// bag's directory: payload is data/<name> → bytes. tags, if given,
+// replaces a tag file after the manifests are made (to corrupt one).
+func bagFiles(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) []file {
 	t.Helper()
 	names := make([]string, 0, len(payload))
 	for n := range payload {
@@ -55,7 +58,7 @@ func bag(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) 
 		fmt.Fprintf(&manifest, "%s  data/%s\n", sum(payload[n]), n)
 		octets += len(payload[n])
 	}
-	files := []struct{ name, body string }{
+	files := []file{
 		{"bagit.txt", "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"},
 		{"bag-info.txt", fmt.Sprintf("Bagging-Date: 2026-10-24\nExternal-Identifier: %s\nExternal-Description: Megginch\nBytestone-Batch: 20261024-1\nBytestone-Load: 1\nPayload-Oxum: %d.%d\n", id, octets, len(payload))},
 		{"manifest-sha256.txt", manifest.String()},
@@ -64,7 +67,7 @@ func bag(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) 
 	for _, f := range files {
 		fmt.Fprintf(&tagManifest, "%s  %s\n", sum([]byte(f.body)), f.name)
 	}
-	files = append(files, struct{ name, body string }{"tagmanifest-sha256.txt", tagManifest.String()})
+	files = append(files, file{"tagmanifest-sha256.txt", tagManifest.String()})
 	for _, tg := range tags {
 		for i := range files {
 			if files[i].name == tg[0] {
@@ -72,21 +75,68 @@ func bag(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) 
 			}
 		}
 	}
+	for _, n := range names {
+		files = append(files, file{"data/" + n, string(payload[n])})
+	}
+	return files
+}
+
+// recipe is the recipe version the test scanner develops at.
+const recipe = "3"
+
+// renditionFiles is one master's renditions as the scanner makes them,
+// under dir (renditions/<recipe>/, or its back/): the three JPEGs and the
+// recipe naming the master.
+func renditionFiles(dir string, master []byte) []file {
+	return []file{
+		{dir + "display.jpg", "\xff\xd8display of " + string(master)},
+		{dir + "thumb.jpg", "\xff\xd8thumb of " + string(master)},
+		{dir + "tiny.jpg", "\xff\xd8tiny of " + string(master)},
+		{dir + "recipe.yaml", fmt.Sprintf("version: %s\nmaster: %s\nskew: 0.3\n", recipe, sum(master))},
+	}
+}
+
+// renditions is the renditions/ part of a whole deposit for payload: the
+// front's at renditions/<recipe>/, the back's (a picture named back.*)
+// under back/.
+func renditions(payload map[string][]byte) []file {
+	var files []file
+	for name, body := range payload {
+		if !picture(name) {
+			continue
+		}
+		dir := "renditions/" + recipe + "/"
+		if strings.HasPrefix(name, "back.") {
+			dir += "back/"
+		}
+		files = append(files, renditionFiles(dir, body)...)
+	}
+	return files
+}
+
+// under prefixes every file's name with dir.
+func under(dir string, files []file) []file {
+	out := make([]file, len(files))
+	for i, f := range files {
+		out[i] = file{dir + f.name, f.body}
+	}
+	return out
+}
+
+// tarOf is a tar of files, in order.
+func tarOf(t *testing.T, files ...[]file) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
-	write := func(name string, body []byte) {
-		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
-			t.Fatal(err)
+	for _, fs := range files {
+		for _, f := range fs {
+			if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), Typeflag: tar.TypeReg}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tw.Write([]byte(f.body)); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if _, err := tw.Write(body); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, f := range files {
-		write(f.name, []byte(f.body))
-	}
-	for _, n := range names {
-		write("data/"+n, payload[n])
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
@@ -94,8 +144,16 @@ func bag(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) 
 	return buf.Bytes()
 }
 
+// bag is a whole deposit as bytestone-scan sends one: the bag for item id
+// under bag/ and every master's renditions under renditions/<recipe>/.
+func bag(t *testing.T, id string, payload map[string][]byte, tags ...[2]string) []byte {
+	t.Helper()
+	return tarOf(t, under("bag/", bagFiles(t, id, payload, tags...)), renditions(payload))
+}
+
 var (
 	front    = []byte("II*\x00the front of a print, as scanned")
+	back     = []byte("II*\x00the back of the print, what is written there")
 	photo    = []byte("description: Megginch\nbatch: 20261024-1\nload: 1\n")
 	photoTwo = []byte("description: Megginch again\nbatch: 20261031-1\nload: 2\n")
 )
@@ -211,20 +269,14 @@ func TestABadBagIsRefusedAndTheReservationKept(t *testing.T) {
 			return bag(t, "7", map[string][]byte{"front.tif": front})
 		}},
 		{"no manifest", func(t *testing.T) []byte {
-			var buf bytes.Buffer
-			tw := tar.NewWriter(&buf)
-			_ = tw.WriteHeader(&tar.Header{Name: "data/front.tif", Mode: 0o644, Size: int64(len(front)), Typeflag: tar.TypeReg})
-			_, _ = tw.Write(front)
-			_ = tw.Close()
-			return buf.Bytes()
+			return tarOf(t, []file{{"bag/data/front.tif", string(front)}}, renditions(map[string][]byte{"front.tif": front}))
 		}},
-		{"path outside the bag", func(t *testing.T) []byte {
-			var buf bytes.Buffer
-			tw := tar.NewWriter(&buf)
-			_ = tw.WriteHeader(&tar.Header{Name: "../escape", Mode: 0o644, Size: 1, Typeflag: tar.TypeReg})
-			_, _ = tw.Write([]byte("x"))
-			_ = tw.Close()
-			return buf.Bytes()
+		{"the bag at the root, not under bag/", func(t *testing.T) []byte {
+			payload := map[string][]byte{"front.tif": front}
+			return tarOf(t, bagFiles(t, "0", payload), renditions(payload))
+		}},
+		{"path outside the deposit", func(t *testing.T) []byte {
+			return tarOf(t, []file{{"../escape", "x"}})
 		}},
 		{"not a tar", func(t *testing.T) []byte { return []byte("plainly not a tar archive at all") }},
 	}
@@ -245,7 +297,7 @@ func TestABadBagIsRefusedAndTheReservationKept(t *testing.T) {
 				t.Error("a refused bag is in place")
 			}
 			if _, err := os.Stat(filepath.Join(dir, "escape")); !errors.Is(err, os.ErrNotExist) {
-				t.Error("the tar wrote outside the bag")
+				t.Error("the tar wrote outside the deposit")
 			}
 		})
 	}
@@ -307,5 +359,125 @@ func TestOpenFindsWhatIsHeldAndReserved(t *testing.T) {
 	var dup *DuplicateError
 	if !errors.As(err, &dup) || dup.Of != 0 {
 		t.Errorf("after reopening, a held picture is not found: %v", err)
+	}
+}
+
+func TestADepositPlacesTheRenditionsBesideTheBag(t *testing.T) {
+	dir := root(t)
+	items := open(t, dir)
+	id := reserve(t, items, 0)
+	payload := map[string][]byte{"front.tif": front, "back.tif": back, "photo.yaml": photo}
+	r, err := items.Deposit(id, bytes.NewReader(bag(t, "0", payload)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Payload) != 3 {
+		t.Errorf("payload %v", r.Payload)
+	}
+	for _, f := range []string{"display.jpg", "thumb.jpg", "tiny.jpg", "recipe.yaml", "back/display.jpg", "back/thumb.jpg", "back/tiny.jpg", "back/recipe.yaml"} {
+		if _, err := os.Stat(filepath.Join(dir, "people/0/00/renditions/0", recipe, f)); err != nil {
+			t.Error(err)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "people/0/00/renditions/0", recipe, "back/display.jpg"))
+	if err != nil || string(got) != "\xff\xd8display of "+string(back) {
+		t.Errorf("back/display.jpg = %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "people/0/00/items/0/renditions")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the renditions are inside the bag")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "people/0/00/items/0/bag")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the bag is nested under items/0/bag")
+	}
+}
+
+func TestADepositWithoutItsRenditionsIsRefused(t *testing.T) {
+	frontOnly := map[string][]byte{"front.tif": front, "photo.yaml": photo}
+	both := map[string][]byte{"front.tif": front, "back.tif": back, "photo.yaml": photo}
+	rd := "renditions/" + recipe + "/"
+	cases := []struct {
+		name string
+		tar  func(t *testing.T) []byte
+		file string // the path the refusal names
+	}{
+		{"no renditions at all", func(t *testing.T) []byte {
+			return tarOf(t, under("bag/", bagFiles(t, "0", frontOnly)))
+		}, "renditions/"},
+		{"a file missing", func(t *testing.T) []byte {
+			rs := renditionFiles(rd, front)
+			return tarOf(t, under("bag/", bagFiles(t, "0", frontOnly)), rs[:1], rs[2:])
+		}, rd + "thumb.jpg"},
+		{"the back master has none", func(t *testing.T) []byte {
+			return tarOf(t, under("bag/", bagFiles(t, "0", both)), renditionFiles(rd, front))
+		}, "data/back.tif"},
+		{"a recipe naming a master not in the bag", func(t *testing.T) []byte {
+			return tarOf(t, under("bag/", bagFiles(t, "0", frontOnly)), renditionFiles(rd, []byte("some other scan")))
+		}, rd + "recipe.yaml"},
+		{"two recipe versions", func(t *testing.T) []byte {
+			return tarOf(t, under("bag/", bagFiles(t, "0", frontOnly)), renditionFiles(rd, front), renditionFiles("renditions/4/", front))
+		}, "renditions/"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := root(t)
+			items := open(t, dir)
+			id := reserve(t, items, 0)
+			_, err := items.Deposit(id, bytes.NewReader(c.tar(t)))
+			var missing *RenditionError
+			if !errors.As(err, &missing) {
+				t.Fatalf("got %v, want a RenditionError", err)
+			}
+			if missing.File != c.file {
+				t.Errorf("names %q, want %q", missing.File, c.file)
+			}
+			if r, ok := items.Get(id); !ok || r.Status != Reserved {
+				t.Errorf("after refusal Get = %+v, %v; want reserved", r, ok)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "people/0/00/items/0")); !errors.Is(err, os.ErrNotExist) {
+				t.Error("a refused bag is in place")
+			}
+			if _, err := os.Stat(filepath.Join(dir, "people/0/00/renditions/0")); !errors.Is(err, os.ErrNotExist) {
+				t.Error("a refused deposit's renditions are in place")
+			}
+		})
+	}
+}
+
+func TestADuplicateLeavesNoRenditions(t *testing.T) {
+	dir := root(t)
+	items := open(t, dir)
+	first := reserve(t, items, 0)
+	if _, err := items.Deposit(first, bytes.NewReader(bag(t, "0", map[string][]byte{"front.tif": front, "photo.yaml": photo}))); err != nil {
+		t.Fatal(err)
+	}
+	second := reserve(t, items, 1)
+	_, err := items.Deposit(second, bytes.NewReader(bag(t, "1", map[string][]byte{"front.tif": front, "photo.yaml": photoTwo})))
+	var dup *DuplicateError
+	if !errors.As(err, &dup) {
+		t.Fatalf("got %v, want a DuplicateError", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "people/0/01/renditions/1")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the duplicate's renditions are in place")
+	}
+}
+
+func TestTheSameBagAgainKeepsTheRenditionsInPlace(t *testing.T) {
+	dir := root(t)
+	items := open(t, dir)
+	id := reserve(t, items, 0)
+	payload := map[string][]byte{"front.tif": front, "photo.yaml": photo}
+	if _, err := items.Deposit(id, bytes.NewReader(bag(t, "0", payload))); err != nil {
+		t.Fatal(err)
+	}
+	// the scanner retries with the same bag but a re-developed rendition
+	redone := renditionFiles("renditions/"+recipe+"/", front)
+	redone[0].body = "\xff\xd8display, developed again"
+	r, err := items.Deposit(id, bytes.NewReader(tarOf(t, under("bag/", bagFiles(t, "0", payload)), redone)))
+	if err != nil || r.Status != Held {
+		t.Fatalf("second deposit: %+v, %v", r, err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "people/0/00/renditions/0", recipe, "display.jpg"))
+	if string(got) != "\xff\xd8display of "+string(front) {
+		t.Errorf("display.jpg replaced: %q", got)
 	}
 }
