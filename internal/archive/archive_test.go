@@ -35,7 +35,7 @@ func serveWritable(t *testing.T) (*httptest.Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(New(reg, items).Handler())
+	srv := httptest.NewServer(New(reg, items, "v9.9.9-test").Handler())
 	t.Cleanup(srv.Close)
 	return srv, root
 }
@@ -158,5 +158,18 @@ func TestOnlyGET(t *testing.T) {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("POST /people: %d", resp.StatusCode)
+	}
+}
+
+func TestVersionSaysWhichReleaseIsServing(t *testing.T) {
+	srv := serve(t)
+	var got struct {
+		Version string `json:"version"`
+	}
+	if resp := get(t, srv, "/version", &got); resp.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	if got.Version != "v9.9.9-test" {
+		t.Errorf("version %q", got.Version)
 	}
 }
