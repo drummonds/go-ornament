@@ -17,7 +17,7 @@ func build(t *testing.T) string {
 		t.Fatal(err)
 	}
 	out := t.TempDir()
-	if err := Build(reg, "testdata/site", out); err != nil {
+	if err := Build(reg, out); err != nil {
 		t.Fatal(err)
 	}
 	return out
@@ -76,8 +76,8 @@ func TestBuildPersonPage(t *testing.T) {
 func TestBuildCopiesFiles(t *testing.T) {
 	out := build(t)
 	for _, f := range []struct{ src, dst string }{
-		{"testdata/site/files/talk.pdf", "0/talk.pdf"},
-		{"testdata/site/files/photo.jpg", "0/photo.jpg"},
+		{"testdata/site/people/0/00/files/talk.pdf", "0/talk.pdf"},
+		{"testdata/site/people/0/00/files/photo.jpg", "0/photo.jpg"},
 	} {
 		src, _ := os.ReadFile(f.src)
 		dst, err := os.ReadFile(filepath.Join(out, f.dst))
@@ -115,7 +115,7 @@ func TestBuildTwiceIntoSameDir(t *testing.T) {
 	}
 	out := t.TempDir()
 	for i := 0; i < 2; i++ {
-		if err := Build(reg, "testdata/site", out); err != nil {
+		if err := Build(reg, out); err != nil {
 			t.Fatalf("build %d: %v", i+1, err)
 		}
 	}
@@ -128,14 +128,17 @@ func TestBuildMissingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := "name: A\nresources: [{title: X, file: files/none.pdf}]\n"
-	if err := os.WriteFile(filepath.Join(people, "0.yaml"), []byte(record), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(people, "0/00"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(people, "0/00/person.yaml"), []byte(record), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	reg, err := person.Load(people)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = Build(reg, dir, t.TempDir())
+	err = Build(reg, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "none.pdf") {
 		t.Errorf("Build() error = %v, want one naming the missing file", err)
 	}

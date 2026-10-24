@@ -141,6 +141,9 @@ func writeRegister(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, body := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -154,12 +157,13 @@ func TestLoadErrors(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		{"unknown parent", map[string]string{"0.yaml": "name: A\nparents: [7]\n"}, "parent 7"},
-		{"bad filename", map[string]string{"u.yaml": "name: A\n"}, "u.yaml"},
-		{"bad date", map[string]string{"0.yaml": "name: A\nborn: {date: 14/10/1894}\n"}, "date"},
-		{"no name", map[string]string{"0.yaml": "short: A\n"}, "name"},
-		{"self parent", map[string]string{"0.yaml": "name: A\nparents: [0]\n"}, "parent"},
-		{"unknown spouse", map[string]string{"0.yaml": "name: A\nmarriages: [{spouse: 9}]\n"}, "spouse 9"},
+		{"unknown parent", map[string]string{"0/00/person.yaml": "name: A\nparents: [7]\n"}, "parent 7"},
+		{"bad directory", map[string]string{"0/0u/person.yaml": "name: A\n"}, "0u"},
+		{"directory not the id", map[string]string{"1/00/00/person.yaml": "name: A\n"}, "1/00/00"},
+		{"bad date", map[string]string{"0/00/person.yaml": "name: A\nborn: {date: 14/10/1894}\n"}, "date"},
+		{"no name", map[string]string{"0/00/person.yaml": "short: A\n"}, "name"},
+		{"self parent", map[string]string{"0/00/person.yaml": "name: A\nparents: [0]\n"}, "parent"},
+		{"unknown spouse", map[string]string{"0/00/person.yaml": "name: A\nmarriages: [{spouse: 9}]\n"}, "spouse 9"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -168,5 +172,13 @@ func TestLoadErrors(t *testing.T) {
 				t.Errorf("Load() error = %v, want one mentioning %q", err, c.want)
 			}
 		})
+	}
+}
+
+func TestLoadSetsDir(t *testing.T) {
+	reg := load(t)
+	p, _ := reg.Get(0)
+	if !filepath.IsAbs(p.Dir) || !strings.HasSuffix(filepath.ToSlash(p.Dir), "testdata/people/0/00") {
+		t.Errorf("Dir = %q, want the absolute path of testdata/people/0/00", p.Dir)
 	}
 }
