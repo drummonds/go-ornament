@@ -18,13 +18,14 @@ import (
 
 // Service serves one loaded register and the archive's items.
 type Service struct {
-	reg   *person.Register
-	items *item.Items
+	reg     *person.Register
+	items   *item.Items
+	version string
 }
 
-// New serves reg and items.
-func New(reg *person.Register, items *item.Items) *Service {
-	return &Service{reg: reg, items: items}
+// New serves reg and items as the life-weaver release version.
+func New(reg *person.Register, items *item.Items, version string) *Service {
+	return &Service{reg: reg, items: items, version: version}
 }
 
 // Entry is a person as the register lists them: enough to pick one by.
@@ -46,8 +47,10 @@ type Entry struct {
 //	                          renditions/<recipe>/: 201 held, 200 if held already with the same checksums;
 //	                          400 a bad bag, or a Refusal (renditions); 404 not reserved; 409 a Refusal
 //	GET /items/{item}         the receipt: reserved, or held with the bag's manifest
+//	GET /version              {"version": ...}: the life-weaver release serving
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /version", s.serving)
 	mux.HandleFunc("GET /people", s.people)
 	mux.HandleFunc("GET /people/{id}", s.person)
 	mux.HandleFunc("POST /people/{id}/items", s.reserve)
@@ -67,6 +70,10 @@ type Refusal struct {
 	DuplicateOf pid.ID `json:"duplicate_of,omitempty"`
 	Home        pid.ID `json:"home,omitempty"`
 	File        string `json:"file,omitempty"`
+}
+
+func (s *Service) serving(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, map[string]string{"version": s.version})
 }
 
 func (s *Service) reserve(w http.ResponseWriter, r *http.Request) {

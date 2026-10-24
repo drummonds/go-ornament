@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/archive"
@@ -87,8 +88,23 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d people from %s on http://%s/people\n", len(reg.People), *dir, *addr)
-	return http.ListenAndServe(*addr, archive.New(reg, items).Handler())
+	fmt.Printf("life-weaver %s: %d people from %s on http://%s/people\n", version(), len(reg.People), *dir, *addr)
+	return http.ListenAndServe(*addr, archive.New(reg, items, version()).Handler())
+}
+
+// release is set by goreleaser (-X main.release=v…) on a binary release.
+var release string
+
+// version is the release serving: goreleaser's, else the module version a
+// go install from the proxy carried, else (devel) for a local build.
+func version() string {
+	if release != "" {
+		return release
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
+		return bi.Main.Version
+	}
+	return "(devel)"
 }
 
 func id(args []string) error {

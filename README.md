@@ -115,6 +115,7 @@ and a receipt for either.
 | `POST /people/{id}/items` | Reserve the next item id, homed with the person: `201` and the receipt, `status: reserved` |
 | `PUT /items/{item}` | Deposit for a reserved id, the body a tar holding the bag under `bag/` and each master's renditions under `renditions/<recipe>/` (`display.jpg`, `thumb.jpg`, `tiny.jpg`, `recipe.yaml` naming the master's sha256; the back's under `back/`): `201` and the receipt, `status: held`, with `payload`, the bag's manifest; `200` when the same bag is held already (its renditions stay); `400` a bag not whole or naming another id, or a refusal `renditions` (`file` is what is missing or wrong, or the master with none); `404` an id not reserved; `409` a refusal, `duplicate` (a picture in the bag is held as part of `duplicate_of`, homed with `home`) or `conflict` (the id holds a bag with other checksums). The layout is in `docs/archive.md`, *Depositing an item* |
 | `GET /items/{item}` | The receipt: `reserved`, or `held` with the manifest; `404` if there is none |
+| `GET /version` | `{"version": "v0.6.0"}`: the life-weaver release serving; `(devel)` for a local build |
 
 A receipt is `{"item", "home", "status", "payload": {"data/front.tif": "<sha256>", …}}`.
 The scanner closes a batch once every photo's receipt says `held`.
