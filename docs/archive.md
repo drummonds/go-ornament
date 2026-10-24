@@ -81,9 +81,23 @@ to the site. Nothing goes from the site back.
 |---|---|---|
 | 1 | The endpoint; the existing records, the lecture's files and the first bag moved; `life-weaver build -archive`; the mirror with `task archive:pull` and `archive:push`; `data/` gone from the repo | #22 |
 | 1b | The layout above: one directory per person, length-first sharding; `task person:pull` and `person:push` | #28 |
-| 2 | An archive service with an API that owns the tree: deposit an item, fetch an item or its rendition, read and update the register and albums. Every CLI is a client of it; run locally, the CLI starts and stops an instance (`start`, `stop`) rather than writing the tree itself. bytestone-scan deposits bags and updates lists through it | roadmap, *Archive* |
+| 2 | An archive service with an API that owns the tree: deposit an item, fetch an item or its rendition, read and update the register and albums. Every CLI is a client of it; run locally, the CLI starts and stops an instance (`start`, `stop`) rather than writing the tree itself. bytestone-scan deposits bags and updates lists through it | #23: `life-weaver serve`, `GET /people[?q=]` and `GET /people/{id}` (README, *The archive service*); the rest to come |
 | 3 | The build runs on the NAS and publishes NAS → site. A publication mark per person (`published.yaml`: what was last sent, from which checksums) so a publish rebuilds and sends only the people whose record or files changed, and an audit that every file on the site is in some person's mark and every mark still matches the archive. Expensive work (boat2map, renditions, thumbnails) is a per-person activity writing `derived/`, never part of a release | roadmap, *Archive*; #9 |
 | 4 | Past 1–2 TB: items sharded by id prefix, the monthly fixity run, the offsite copy | roadmap, *Archive*; bytestone-scan roadmap 10 |
+
+## Finding a person by name
+
+`GET /people?q=` splits `q` into words and keeps the entries that hold
+every one of them, case-insensitively, in the name or the short form.
+
+| `q` | Name, short | Listed |
+|---|---|---|
+| empty | any | yes |
+| `ada` | Ada Example, Ada | yes |
+| `example malcolm` | Malcolm Example | yes: order does not matter |
+| `malcolm geraldine` | Malcolm Example | no: each word must match |
+| `drummond` | Victoria Alexandrina Drummond, Victoria Drummond | yes |
+| `vic drum` | Victoria Alexandrina Drummond | yes: words are substrings |
 
 ## Decisions
 

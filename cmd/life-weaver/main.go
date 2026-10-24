@@ -2,6 +2,7 @@
 // the register of person records and the files they name.
 //
 //	life-weaver build [-archive DIR] [-out site]
+//	life-weaver serve [-archive DIR] [-addr localhost:8321]   the archive service's API
 //	life-weaver id 20000000000     print the URL form of a number
 //	life-weaver id jm1fj00         print the number behind a URL form
 //	life-weaver dir jm1fj00        print the person's directory under people/
@@ -10,10 +11,12 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 
+	"git.bytestone.uk/hum3/life-weaver/internal/archive"
 	"git.bytestone.uk/hum3/life-weaver/internal/person"
 	"git.bytestone.uk/hum3/life-weaver/internal/pid"
 	"git.bytestone.uk/hum3/life-weaver/internal/site"
@@ -27,6 +30,8 @@ func main() {
 	switch os.Args[1] {
 	case "build":
 		err = build(os.Args[2:])
+	case "serve":
+		err = serve(os.Args[2:])
 	case "id":
 		err = id(os.Args[2:])
 	case "dir":
@@ -41,11 +46,11 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver id NUMBER|CODE\n       life-weaver dir NUMBER|CODE")
+	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver serve [-archive DIR] [-addr HOST:PORT]\n       life-weaver id NUMBER|CODE\n       life-weaver dir NUMBER|CODE")
 	os.Exit(2)
 }
 
-// defaultArchive is the local mirror of the archive's people and deposits.
+// defaultArchive is the local mirror of the archive.
 func defaultArchive() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".local/share/bytestone/archive")
@@ -53,7 +58,7 @@ func defaultArchive() string {
 
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	archive := fs.String("archive", defaultArchive(), "the archive (or a mirror of it): people/<id>.yaml, and the files the records name relative to it")
+	archive := fs.String("archive", defaultArchive(), "the archive (or a mirror of it): people/<dir>/person.yaml and the files the records name")
 	out := fs.String("out", "site", "output directory")
 	_ = fs.Parse(args) // ExitOnError
 	reg, err := person.Load(filepath.Join(*archive, "people"))
@@ -65,6 +70,20 @@ func build(args []string) error {
 	}
 	fmt.Printf("%d people → %s\n", len(reg.People), *out)
 	return nil
+}
+
+// serve runs the archive service's API over the archive at -archive.
+func serve(args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it)")
+	addr := fs.String("addr", "localhost:8321", "address to listen on")
+	_ = fs.Parse(args) // ExitOnError
+	reg, err := person.Load(filepath.Join(*dir, "people"))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%d people from %s on http://%s/people\n", len(reg.People), *dir, *addr)
+	return http.ListenAndServe(*addr, archive.New(reg).Handler())
 }
 
 func id(args []string) error {
