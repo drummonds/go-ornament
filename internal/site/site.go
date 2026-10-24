@@ -1,6 +1,7 @@
 // Package site renders a Register as a static site: an index at /, a page
-// per person at /<id>/, and under it the person's photographs and
-// documents (Markdown documents rendered as pages at /<id>/<name>/).
+// per person at /<id>/, and under it the person's photographs, documents
+// (Markdown documents rendered as pages at /<id>/<name>/) and the
+// renditions of their held items (/<id>/items/<item>/).
 package site
 
 import (
@@ -8,6 +9,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,8 +28,12 @@ var tmpl = template.Must(template.ParseFS(files, "templates/*.html"))
 var md = goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Typographer))
 
 // Build writes the site for reg into out. File paths in the records are
-// resolved against each person's directory.
-func Build(reg *person.Register, out string) error {
+// resolved against each person's directory. What the build leaves off a
+// page, an item with no renditions, it reports on log.
+func Build(reg *person.Register, out string, log io.Writer) error {
+	if log == nil {
+		log = io.Discard
+	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
@@ -41,7 +47,7 @@ func Build(reg *person.Register, out string) error {
 		return err
 	}
 	for _, p := range reg.People {
-		if err := buildPerson(reg, p, filepath.Join(out, p.ID.String())); err != nil {
+		if err := buildPerson(reg, p, filepath.Join(out, p.ID.String()), log); err != nil {
 			return fmt.Errorf("%s: %w", p.ID, err)
 		}
 	}
@@ -53,6 +59,7 @@ type personPage struct {
 	Family    person.Family
 	Bio       template.HTML
 	Albums    []albumView
+	Items     []itemView
 	Resources []resourceView
 	Sources   []template.HTML
 }
@@ -76,7 +83,7 @@ type documentPage struct {
 	Body  template.HTML
 }
 
-func buildPerson(reg *person.Register, p *person.Person, dir string) error {
+func buildPerson(reg *person.Register, p *person.Person, dir string, log io.Writer) error {
 	root := p.Dir
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -104,6 +111,14 @@ func buildPerson(reg *person.Register, p *person.Person, dir string) error {
 			av.Photos = append(av.Photos, photoView{Src: name, Caption: ph.Caption, Credit: ph.Credit})
 		}
 		page.Albums = append(page.Albums, av)
+	}
+	items, skipped, err := heldItems(root, dir)
+	if err != nil {
+		return err
+	}
+	page.Items = items
+	for _, id := range skipped {
+		_, _ = fmt.Fprintf(log, "%s: item %s has no renditions; left off the page\n", p.ID, id)
 	}
 	for _, r := range p.Resources {
 		rv := resourceView{Title: r.Title, Note: r.Note}

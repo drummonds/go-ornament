@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,15 +13,23 @@ import (
 
 func build(t *testing.T) string {
 	t.Helper()
+	out, _ := buildLogged(t)
+	return out
+}
+
+// buildLogged builds the fixture site and returns what the build reported.
+func buildLogged(t *testing.T) (string, string) {
+	t.Helper()
 	reg, err := person.Load("testdata/site/people")
 	if err != nil {
 		t.Fatal(err)
 	}
 	out := t.TempDir()
-	if err := Build(reg, out); err != nil {
+	var log bytes.Buffer
+	if err := Build(reg, out, &log); err != nil {
 		t.Fatal(err)
 	}
-	return out
+	return out, log.String()
 }
 
 func read(t *testing.T, path string) string {
@@ -115,7 +124,7 @@ func TestBuildTwiceIntoSameDir(t *testing.T) {
 	}
 	out := t.TempDir()
 	for i := 0; i < 2; i++ {
-		if err := Build(reg, out); err != nil {
+		if err := Build(reg, out, io.Discard); err != nil {
 			t.Fatalf("build %d: %v", i+1, err)
 		}
 	}
@@ -138,8 +147,71 @@ func TestBuildMissingFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = Build(reg, t.TempDir())
+	err = Build(reg, t.TempDir(), io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "none.pdf") {
 		t.Errorf("Build() error = %v, want one naming the missing file", err)
+	}
+}
+
+// The person page shows the held items from their renditions (#40).
+func TestBuildShowsHeldItems(t *testing.T) {
+	out, log := buildLogged(t)
+	page := read(t, filepath.Join(out, "0", "index.html"))
+	wantAll(t, "0/index.html", page,
+		`<section class="items">`,
+		`href="items/0/display.jpg"`, `src="items/0/thumb.jpg"`,
+		`href="items/0/back/display.jpg"`, `src="items/0/back/thumb.jpg"`,
+		"Four wardens at the railings", "© Example Family, CC BY 4.0",
+		`href="items/1/display.jpg"`, `src="items/1/thumb.jpg"`,
+		"Megginch, the lawn", // no description: the caption is what the back says
+	)
+	if strings.Contains(page, "items/1/back/") {
+		t.Error("0/index.html shows a back for item 1, which has none")
+	}
+	if strings.Contains(page, "items/2/") || strings.Contains(page, "No renditions yet") {
+		t.Error("0/index.html shows item 2, which has no renditions")
+	}
+	if i0, i1 := strings.Index(page, "items/0/thumb.jpg"), strings.Index(page, "items/1/thumb.jpg"); i0 > i1 {
+		t.Error("0/index.html lists item 1 before item 0: newest should be last")
+	}
+	if albums, items := strings.Index(page, `<section class="album">`), strings.Index(page, `<section class="items">`); albums > items {
+		t.Error("0/index.html puts the items before the albums")
+	}
+	if !strings.Contains(log, "item 2") {
+		t.Errorf("build log %q does not name the skipped item 2", log)
+	}
+	if strings.Contains(log, "item 0") || strings.Contains(log, "item 1") {
+		t.Errorf("build log %q names an item that was shown", log)
+	}
+	father := read(t, filepath.Join(out, "1", "index.html"))
+	if strings.Contains(father, `class="items"`) {
+		t.Error("1/index.html has an items section though the person has no items")
+	}
+}
+
+// The latest recipe's renditions are the ones published, copied byte for byte.
+func TestBuildPublishesTheLatestRecipe(t *testing.T) {
+	out := build(t)
+	for _, f := range []struct{ src, dst string }{
+		{"testdata/site/people/0/00/renditions/0/2/thumb.jpg", "0/items/0/thumb.jpg"},
+		{"testdata/site/people/0/00/renditions/0/2/display.jpg", "0/items/0/display.jpg"},
+		{"testdata/site/people/0/00/renditions/0/2/back/thumb.jpg", "0/items/0/back/thumb.jpg"},
+		{"testdata/site/people/0/00/renditions/0/2/back/display.jpg", "0/items/0/back/display.jpg"},
+		{"testdata/site/people/0/00/renditions/1/1/thumb.jpg", "0/items/1/thumb.jpg"},
+	} {
+		src, _ := os.ReadFile(f.src)
+		dst, err := os.ReadFile(filepath.Join(out, f.dst))
+		if err != nil {
+			t.Errorf("%s: %v", f.dst, err)
+			continue
+		}
+		if !bytes.Equal(src, dst) {
+			t.Errorf("%s differs from %s", f.dst, f.src)
+		}
+	}
+	for _, f := range []string{"0/items/0/tiny.jpg", "0/items/0/recipe.yaml", "0/items/0/front.tif", "0/items/2"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err == nil {
+			t.Errorf("%s published; only thumb and display should be", f)
+		}
 	}
 }
