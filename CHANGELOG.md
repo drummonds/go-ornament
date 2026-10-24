@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-10-24
+
+ - `PUT /items/{item}` takes the bag under `bag/` with each master's renditions under `renditions/<recipe>/` (`display.jpg`, `thumb.jpg`, `tiny.jpg`, `recipe.yaml`; the back's under `back/`), refuses a deposit without them with `400 renditions`, and places them in the person's `renditions/<item>/<recipe>/` (#39)
+
+### Changed
+
+- `PUT /items/{item}` takes the bag under `bag/` with each master's renditions under `renditions/<recipe>/` (`display.jpg`, `thumb.jpg`, `tiny.jpg`, `recipe.yaml`; the back's under `back/`), refuses a deposit without them with `400 renditions`, and places them in the person's `renditions/<item>/<recipe>/` (#39) (#39)
+
+### Roadmap
+
+- #36 archive.yaml: every archive instance names itself (name, purpose); serve and build report it, and bulk tools refuse a production archive
+
 ## [0.5.0] - 2026-10-24
 
  - ROADMAP: #36 filed under *Archive*: every archive instance names itself in `archive.yaml` (name, purpose) so `serve` and `build` report which instance they are on and bulk tools refuse a production archive; the ground for scratch and scale instances beside the one on the NAS
