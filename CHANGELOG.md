@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-10-24
+
+ - ROADMAP: #36 filed under *Archive*: every archive instance names itself in `archive.yaml` (name, purpose) so `serve` and `build` report which instance they are on and bulk tools refuse a production archive; the ground for scratch and scale instances beside the one on the NAS
+
+### Added
+
+- Deposits through the archive service: `POST /people/{id}/items` reserves an item id under its home person, `PUT /items/{item}` takes the bag (a tar of its directory), verifies its manifests and answers a receipt (`held` with the payload checksums; the same bag twice is one item; `409 duplicate` naming the item that already holds a picture in it, `409 conflict` for other contents under a held id), `GET /items/{item}` is the receipt again. Decision table in `docs/archive.md`, *Depositing an item* (#33)
+
+### Changed
+
+- ROADMAP: #36 filed under *Archive*: every archive instance names itself in `archive.yaml` (name, purpose) so `serve` and `build` report which instance they are on and bulk tools refuse a production archive; the ground for scratch and scale instances beside the one on the NAS (#36)
+
 ## [0.4.0] - 2026-10-24
 
  - The archive service, first slice (stage 2 of `docs/archive.md`): `life-weaver serve` serves the register over HTTP, `GET /people[?q=words]` (entries whose name or short form holds every word of `q`) and `GET /people/{id}` (the record as JSON). `task serve` runs it; `.env` may set `BYTESTONE_ARCHIVE` and `BYTESTONE_ADDR`; the site preview is `task preview`; One directory per person in the archive, `people/<dir>/` with `person.yaml`, `files/`, `items/`, `renditions/`, found from the id by length-first Crockford pairs (`0/00`, `1/01/00`, `3/0j/m1/fj/00`; `life-weaver dir`); record file paths are relative to it. `deposits/` goes: the lecture's files are Victoria Drummond's. `task person:pull ID=…` and `person:push` sync one person entire
