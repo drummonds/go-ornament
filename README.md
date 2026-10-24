@@ -25,9 +25,24 @@ life-weaver id jm1fj00       # 20000000000
 
 ## Records
 
-`people/<id>.yaml` in the archive, one per person. File paths are
-relative to the archive root, so a record names a deposit's file as
-`deposits/victoria-drummond-lecture/images/father.jpg`.
+Each person is one directory in the archive, `people/<dir>/`, holding
+`person.yaml` and everything of theirs: `files/` (what the record names),
+`items/<item-id>/` (archived things), `renditions/`, `derived/`. File
+paths in a record are relative to that directory: `files/images/father.jpg`.
+
+The directory comes from the id: pad it to an even length, split it into
+pairs, and put the number of pairs less one in front.
+
+| Person | Directory |
+|---|---|
+| `0` | `people/0/00/` |
+| `1` | `people/0/01/` |
+| `100` (1024) | `people/1/01/00/` |
+| `jm1fj00` (20 billion) | `people/3/0j/m1/fj/00/` |
+
+```sh
+life-weaver dir jm1fj00      # 3/0j/m1/fj/00
+```
 
 | Field | What |
 |---|---|
@@ -56,26 +71,45 @@ into a record only once its rights allow it on a public site.
 | Event | A dated, placed moment: birth, death, burial, marriage |
 | Album, Photo | Pictures we may publish, with credit |
 | Resource | A document about the person the site publishes |
-| Archive | The primary store on the NAS: the register, deposits, items and renditions ([docs/archive.md](docs/archive.md)) |
-| Deposit | Files a depositor contributed, kept as laid out, that records name by path |
-| Mirror | The laptop's copy of the archive's register and deposits, which the build reads |
+| Archive | The primary store on the NAS: a directory per person ([docs/archive.md](docs/archive.md)) |
+| Item | One archived thing with its own id, kept as a bag in its home person's directory |
+| Mirror | The laptop's copy of the archive's people tree without items and renditions, which the build reads |
 | Site | The static output: `/` index, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
 
 ## Usage
 
 ```sh
-task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): people/, deposits/
+task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): the people tree, less items and renditions
+task person:pull ID=0  # one person entire, items included
 task build             # mirror → site/
 task lecture           # render the Victoria Drummond lecture deck in ../victoria-drummond-lecture
-task deposit:lecture   # its images, script and outputs → the mirror's deposits/victoria-drummond-lecture
-task site              # lecture, deposit, build
+task lecture:files     # its images, script and outputs → Victoria Drummond's files/ in the mirror
+task site              # lecture, lecture:files, build
 task archive:push      # mirror → NAS (adds and updates; never deletes on the NAS)
-task serve             # preview site/ locally
+task person:push ID=0  # one person entire
+task serve             # the archive service's API over the mirror (below)
+task preview           # preview site/ locally
 task check             # fmt, vet, test
 ```
 
-Edit a record in the mirror, then `task archive:push`. `tp pages deploy`
-sends `site/` to its host.
+Edit a record in the mirror, then `task archive:push` or `person:push`.
+`tp pages deploy` sends `site/` to its host.
+
+`.env` (gitignored; `.env.example`) may set `BYTESTONE_ARCHIVE`, the
+archive the build and the service read, and `BYTESTONE_ADDR`, where the
+service listens; the defaults are the mirror and `localhost:8321`.
+
+## The archive service
+
+`life-weaver serve` is the API the archive's clients use
+([docs/archive.md](docs/archive.md), stage 2). Its first slice reads the
+register; bytestone-scan uses it to find a batch's home person.
+
+| Call | Answer |
+|---|---|
+| `GET /people` | Every entry in the register, by id: `id`, `name`, `short`, `summary`, `born`, `died` |
+| `GET /people?q=words` | The entries whose name or short form holds every word, case-insensitively |
+| `GET /people/{id}` | The person's record as JSON, the YAML fields under the same names; `404` if there is none, `400` if the id does not parse |
 
 ## Links
 

@@ -9,28 +9,28 @@ import "git.bytestone.uk/hum3/life-weaver/internal/pid"
 
 // Event is a dated, placed moment in a life.
 type Event struct {
-	Date  Date   `yaml:"date"`
-	Place string `yaml:"place"`
+	Date  Date   `yaml:"date" json:"date,omitempty"`
+	Place string `yaml:"place" json:"place,omitempty"`
 }
 
 // Marriage is recorded on one spouse's record and shown on both.
 type Marriage struct {
-	Spouse pid.ID `yaml:"spouse"`
-	Date   Date   `yaml:"date"`
-	Place  string `yaml:"place"`
+	Spouse pid.ID `yaml:"spouse" json:"spouse"`
+	Date   Date   `yaml:"date" json:"date,omitempty"`
+	Place  string `yaml:"place" json:"place,omitempty"`
 }
 
 // Photo is a picture we may publish, with its credit.
 type Photo struct {
-	File    string `yaml:"file"`
-	Caption string `yaml:"caption"`
-	Credit  string `yaml:"credit"`
+	File    string `yaml:"file" json:"file,omitempty"`
+	Caption string `yaml:"caption" json:"caption,omitempty"`
+	Credit  string `yaml:"credit" json:"credit,omitempty"`
 }
 
 // Album is a titled set of photographs.
 type Album struct {
-	Title  string  `yaml:"title"`
-	Photos []Photo `yaml:"photos"`
+	Title  string  `yaml:"title" json:"title,omitempty"`
+	Photos []Photo `yaml:"photos" json:"photos,omitempty"`
 }
 
 // Resource is a document about the person that the site publishes: a
@@ -38,33 +38,35 @@ type Album struct {
 // index.html and assets) is published as it is, anything else is offered
 // for download.
 type Resource struct {
-	Title string `yaml:"title"`
-	File  string `yaml:"file"`
-	Note  string `yaml:"note"`
+	Title string `yaml:"title" json:"title,omitempty"`
+	File  string `yaml:"file" json:"file,omitempty"`
+	Note  string `yaml:"note" json:"note,omitempty"`
 }
 
 // Link is a page elsewhere about the person.
 type Link struct {
-	Title string `yaml:"title"`
-	URL   string `yaml:"url"`
+	Title string `yaml:"title" json:"title,omitempty"`
+	URL   string `yaml:"url" json:"url,omitempty"`
 }
 
-// Person is one record. File paths are relative to the register's root.
+// Person is one record. File paths are relative to Dir, the person's
+// directory in the archive, which holds the record and everything of theirs.
 type Person struct {
-	ID        pid.ID     `yaml:"-"`
-	Name      string     `yaml:"name"`
-	Short     string     `yaml:"short"`
-	Summary   string     `yaml:"summary"`
-	Born      Event      `yaml:"born"`
-	Died      Event      `yaml:"died"`
-	Buried    Event      `yaml:"buried"`
-	Parents   []pid.ID   `yaml:"parents"`
-	Marriages []Marriage `yaml:"marriages"`
-	Bio       string     `yaml:"bio"`
-	Albums    []Album    `yaml:"albums"`
-	Resources []Resource `yaml:"resources"`
-	Links     []Link     `yaml:"links"`
-	Sources   []string   `yaml:"sources"`
+	ID        pid.ID     `yaml:"-" json:"id"`
+	Dir       string     `yaml:"-" json:"-"`
+	Name      string     `yaml:"name" json:"name"`
+	Short     string     `yaml:"short" json:"short,omitempty"`
+	Summary   string     `yaml:"summary" json:"summary,omitempty"`
+	Born      Event      `yaml:"born" json:"born,omitzero"`
+	Died      Event      `yaml:"died" json:"died,omitzero"`
+	Buried    Event      `yaml:"buried" json:"buried,omitzero"`
+	Parents   []pid.ID   `yaml:"parents" json:"parents,omitempty"`
+	Marriages []Marriage `yaml:"marriages" json:"marriages,omitempty"`
+	Bio       string     `yaml:"bio" json:"bio,omitempty"`
+	Albums    []Album    `yaml:"albums" json:"albums,omitempty"`
+	Resources []Resource `yaml:"resources" json:"resources,omitempty"`
+	Links     []Link     `yaml:"links" json:"links,omitempty"`
+	Sources   []string   `yaml:"sources" json:"sources,omitempty"`
 }
 
 // Label is the name to link by: the short name if given, else the full one.
