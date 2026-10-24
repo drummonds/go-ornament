@@ -102,14 +102,22 @@ service listens; the defaults are the mirror and `localhost:8321`.
 ## The archive service
 
 `life-weaver serve` is the API the archive's clients use
-([docs/archive.md](docs/archive.md), stage 2). Its first slice reads the
-register; bytestone-scan uses it to find a batch's home person.
+([docs/archive.md](docs/archive.md), stage 2). It reads the register
+(bytestone-scan uses it to find a batch's home person) and takes
+deposits: an item id reserved under its home person, the bag put for it,
+and a receipt for either.
 
 | Call | Answer |
 |---|---|
 | `GET /people` | Every entry in the register, by id: `id`, `name`, `short`, `summary`, `born`, `died` |
 | `GET /people?q=words` | The entries whose name or short form holds every word, case-insensitively |
 | `GET /people/{id}` | The person's record as JSON, the YAML fields under the same names; `404` if there is none, `400` if the id does not parse |
+| `POST /people/{id}/items` | Reserve the next item id, homed with the person: `201` and the receipt, `status: reserved` |
+| `PUT /items/{item}` | Deposit the bag for a reserved id, the body a tar of the bag's directory: `201` and the receipt, `status: held`, with `payload`, the bag's manifest; `200` when the same bag is held already; `400` a bag not whole or naming another id; `404` an id not reserved; `409` a refusal, `duplicate` (a picture in the bag is held as part of `duplicate_of`, homed with `home`) or `conflict` (the id holds a bag with other checksums) |
+| `GET /items/{item}` | The receipt: `reserved`, or `held` with the manifest; `404` if there is none |
+
+A receipt is `{"item", "home", "status", "payload": {"data/front.tif": "<sha256>", …}}`.
+The scanner closes a batch once every photo's receipt says `held`.
 
 ## Links
 

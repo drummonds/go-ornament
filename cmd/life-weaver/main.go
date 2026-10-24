@@ -2,7 +2,7 @@
 // the register of person records and the files they name.
 //
 //	life-weaver build [-archive DIR] [-out site]
-//	life-weaver serve [-archive DIR] [-addr localhost:8321]   the archive service's API
+//	life-weaver serve [-archive DIR] [-addr localhost:8321]   the archive service's API: the register, deposits
 //	life-weaver id 20000000000     print the URL form of a number
 //	life-weaver id jm1fj00         print the number behind a URL form
 //	life-weaver dir jm1fj00        print the person's directory under people/
@@ -17,6 +17,7 @@ import (
 	"strconv"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/archive"
+	"git.bytestone.uk/hum3/life-weaver/internal/item"
 	"git.bytestone.uk/hum3/life-weaver/internal/person"
 	"git.bytestone.uk/hum3/life-weaver/internal/pid"
 	"git.bytestone.uk/hum3/life-weaver/internal/site"
@@ -82,8 +83,12 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	items, err := item.Open(*dir)
+	if err != nil {
+		return err
+	}
 	fmt.Printf("%d people from %s on http://%s/people\n", len(reg.People), *dir, *addr)
-	return http.ListenAndServe(*addr, archive.New(reg).Handler())
+	return http.ListenAndServe(*addr, archive.New(reg, items).Handler())
 }
 
 func id(args []string) error {

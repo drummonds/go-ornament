@@ -81,7 +81,7 @@ to the site. Nothing goes from the site back.
 |---|---|---|
 | 1 | The endpoint; the existing records, the lecture's files and the first bag moved; `life-weaver build -archive`; the mirror with `task archive:pull` and `archive:push`; `data/` gone from the repo | #22 |
 | 1b | The layout above: one directory per person, length-first sharding; `task person:pull` and `person:push` | #28 |
-| 2 | An archive service with an API that owns the tree: deposit an item, fetch an item or its rendition, read and update the register and albums. Every CLI is a client of it; run locally, the CLI starts and stops an instance (`start`, `stop`) rather than writing the tree itself. bytestone-scan deposits bags and updates lists through it | #23: `life-weaver serve`, `GET /people[?q=]` and `GET /people/{id}` (README, *The archive service*); the rest to come |
+| 2 | An archive service with an API that owns the tree: deposit an item, fetch an item or its rendition, read and update the register and albums. Every CLI is a client of it; run locally, the CLI starts and stops an instance (`start`, `stop`) rather than writing the tree itself. bytestone-scan deposits bags and updates lists through it | #23: `life-weaver serve`, `GET /people[?q=]` and `GET /people/{id}`; #33: `POST /people/{id}/items`, `PUT /items/{item}`, `GET /items/{item}` (README, *The archive service*; *Depositing an item* below); the rest to come |
 | 3 | The build runs on the NAS and publishes NAS → site. A publication mark per person (`published.yaml`: what was last sent, from which checksums) so a publish rebuilds and sends only the people whose record or files changed, and an audit that every file on the site is in some person's mark and every mark still matches the archive. Expensive work (boat2map, renditions, thumbnails) is a per-person activity writing `derived/`, never part of a release | roadmap, *Archive*; #9 |
 | 4 | Past 1–2 TB: items sharded by id prefix, the monthly fixity run, the offsite copy | roadmap, *Archive*; bytestone-scan roadmap 10 |
 
@@ -98,6 +98,30 @@ every one of them, case-insensitively, in the name or the short form.
 | `malcolm geraldine` | Malcolm Example | no: each word must match |
 | `drummond` | Victoria Alexandrina Drummond, Victoria Drummond | yes |
 | `vic drum` | Victoria Alexandrina Drummond | yes: words are substrings |
+
+## Depositing an item
+
+The service hands out item ids (one series across every person, #19) and
+takes the bag for one, a tar of the bag's directory. The id is reserved
+on disk as `items/<id>.partial`, so it stays taken across restarts; the
+bag is unpacked there, verified, and renamed into place. What the
+service answers:
+
+| Id | Bag | A picture in it held already | Answer |
+|---|---|---|---|
+| never reserved | any | | `404` |
+| reserved | not a tar, a path outside the bag, a manifest missing or wrong, or `External-Identifier` another id | | `400`; the id stays reserved |
+| reserved | whole | yes, as part of item *n* | `409 duplicate` naming *n* and its home; the id stays reserved |
+| reserved | whole | no | `201 held`; the receipt carries the payload manifest |
+| held | the same manifest | | `200 held`: the same bag twice is one item |
+| held | another manifest | | `409 conflict` |
+
+A picture is a payload file by extension (`.tif`, `.tiff`, `.jpg`,
+`.jpeg`, `.png`), compared by the sha256 the bag's manifest gives and
+the service verifies; the record beside it (`photo.yaml`) names the
+batch, so it is not compared. The same print scanned in another
+sitting, which is near but not byte-identical, is the second slice of
+#33: a difference hash of the thumbnail.
 
 ## Decisions
 

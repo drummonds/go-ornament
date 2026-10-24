@@ -1,0 +1,166 @@
+package archive
+
+import (
+	"archive/tar"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sort"
+	"testing"
+
+	"git.bytestone.uk/hum3/life-weaver/internal/item"
+)
+
+// bag is the tar bytestone-scan deposits: a bag for item id with payload
+// data/<name> → bytes, manifests correct.
+func bag(t *testing.T, id string, payload map[string][]byte) []byte {
+	t.Helper()
+	sum := func(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+	names := make([]string, 0, len(payload))
+	for n := range payload {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var manifest bytes.Buffer
+	for _, n := range names {
+		fmt.Fprintf(&manifest, "%s  data/%s\n", sum(payload[n]), n)
+	}
+	files := []struct{ name, body string }{
+		{"bagit.txt", "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"},
+		{"bag-info.txt", "External-Identifier: " + id + "\n"},
+		{"manifest-sha256.txt", manifest.String()},
+	}
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	write := func(name string, body []byte) {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range files {
+		write(f.name, []byte(f.body))
+	}
+	for _, n := range names {
+		write("data/"+n, payload[n])
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func do(t *testing.T, srv *httptest.Server, method, path string, body []byte, v any) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(method, srv.URL+path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/x-tar")
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(resp.Body)
+	if v != nil && len(raw) > 0 {
+		if err := json.Unmarshal(raw, v); err != nil {
+			t.Fatalf("%s %s: %v in %q", method, path, err, raw)
+		}
+	}
+	return resp
+}
+
+var front = []byte("II*\x00the front of a print")
+
+func TestReserveGivesAnItemIDUnderTheHomePerson(t *testing.T) {
+	srv, dir := serveWritable(t)
+	var r item.Receipt
+	if resp := do(t, srv, "POST", "/people/1/items", nil, &r); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	if r.Item != 0 || r.Home != 1 || r.Status != item.Reserved {
+		t.Errorf("receipt %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "people/0/01/items/0.partial")); err != nil {
+		t.Error(err)
+	}
+	if resp := do(t, srv, "POST", "/people/9/items", nil, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown person: %d", resp.StatusCode)
+	}
+	if resp := do(t, srv, "POST", "/people/x!y/items", nil, nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("bad id: %d", resp.StatusCode)
+	}
+}
+
+func TestDepositAnswersAReceipt(t *testing.T) {
+	srv, _ := serveWritable(t)
+	do(t, srv, "POST", "/people/0/items", nil, nil)
+	b := bag(t, "0", map[string][]byte{"front.tif": front, "photo.yaml": []byte("a: 1\n")})
+	var r item.Receipt
+	if resp := do(t, srv, "PUT", "/items/0", b, &r); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	if r.Status != item.Held || r.Item != 0 || r.Home != 0 || len(r.Payload) != 2 || r.Payload["data/front.tif"] == "" {
+		t.Errorf("receipt %+v", r)
+	}
+	// the same bag again: held, not created anew
+	var again item.Receipt
+	if resp := do(t, srv, "PUT", "/items/0", b, &again); resp.StatusCode != http.StatusOK || again.Status != item.Held {
+		t.Errorf("second deposit: %d %+v", resp.StatusCode, again)
+	}
+	var got item.Receipt
+	if resp := do(t, srv, "GET", "/items/0", nil, &got); resp.StatusCode != http.StatusOK || got.Payload["data/front.tif"] != r.Payload["data/front.tif"] {
+		t.Errorf("GET /items/0: %d %+v", resp.StatusCode, got)
+	}
+	if resp := do(t, srv, "GET", "/items/1", nil, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /items/1: %d", resp.StatusCode)
+	}
+}
+
+func TestDepositRefusals(t *testing.T) {
+	srv, _ := serveWritable(t)
+	do(t, srv, "POST", "/people/0/items", nil, nil) // 0
+	do(t, srv, "POST", "/people/1/items", nil, nil) // 1
+	do(t, srv, "POST", "/people/0/items", nil, nil) // 2
+	if resp := do(t, srv, "PUT", "/items/0", bag(t, "0", map[string][]byte{"front.tif": front}), nil); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("first deposit %d", resp.StatusCode)
+	}
+	var dup Refusal
+	resp := do(t, srv, "PUT", "/items/1", bag(t, "1", map[string][]byte{"front.tif": front}), &dup)
+	if resp.StatusCode != http.StatusConflict || dup.Status != "duplicate" || dup.DuplicateOf != 0 || dup.Home != 0 || dup.File != "data/front.tif" {
+		t.Errorf("duplicate: %d %+v", resp.StatusCode, dup)
+	}
+	var conflict Refusal
+	resp = do(t, srv, "PUT", "/items/0", bag(t, "0", map[string][]byte{"front.tif": []byte("other")}), &conflict)
+	if resp.StatusCode != http.StatusConflict || conflict.Status != "conflict" {
+		t.Errorf("conflict: %d %+v", resp.StatusCode, conflict)
+	}
+	if resp := do(t, srv, "PUT", "/items/2", bag(t, "0", map[string][]byte{"front.tif": []byte("another")}), nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("wrong id in the bag: %d", resp.StatusCode)
+	}
+	if resp := do(t, srv, "PUT", "/items/2", []byte("not a tar"), nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("not a tar: %d", resp.StatusCode)
+	}
+	if resp := do(t, srv, "PUT", "/items/7", bag(t, "7", map[string][]byte{"front.tif": []byte("x")}), nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("not reserved: %d", resp.StatusCode)
+	}
+	if resp := do(t, srv, "PUT", "/items/x!y", nil, nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("bad id: %d", resp.StatusCode)
+	}
+	var still item.Receipt
+	if do(t, srv, "GET", "/items/1", nil, &still); still.Status != item.Reserved {
+		t.Errorf("after refusal item 1 is %s", still.Status)
+	}
+}

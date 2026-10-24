@@ -4,21 +4,40 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"git.bytestone.uk/hum3/life-weaver/internal/item"
 	"git.bytestone.uk/hum3/life-weaver/internal/person"
 )
 
 func serve(t *testing.T) *httptest.Server {
 	t.Helper()
-	reg, err := person.Load("testdata/people")
+	srv, _ := serveWritable(t)
+	return srv
+}
+
+// serveWritable serves a copy of the fixture archive, so a test may
+// deposit into it; it returns the copy's root.
+func serveWritable(t *testing.T) (*httptest.Server, string) {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS("testdata")); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := person.Load(filepath.Join(root, "people"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(New(reg).Handler())
+	items, err := item.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(reg, items).Handler())
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, root
 }
 
 func get(t *testing.T, srv *httptest.Server, path string, v any) *http.Response {
