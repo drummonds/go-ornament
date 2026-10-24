@@ -5,6 +5,8 @@ life history for each person, one page each.
 
 - [README](https://git.bytestone.uk/hum3/life-weaver#life-weaver) — IDs,
   the record format, vocabulary, usage.
+- [The bytestone archive](archive.html) — the primary store on the
+  NAS: endpoint, layout, flow, stages.
 - [Roadmap](https://git.bytestone.uk/hum3/life-weaver/src/branch/main/ROADMAP.md)
 - [Changelog](https://git.bytestone.uk/hum3/life-weaver/src/branch/main/CHANGELOG.md)
 - [Source](https://git.bytestone.uk/hum3/life-weaver)
