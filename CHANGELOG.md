@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-10-24
+
+ - `GET /version` says which life-weaver release the archive service is, and `serve` prints it on starting (#44)
+
+### Added
+
+- `GET /version` says which life-weaver release the archive service is, and `serve` prints it on starting (#44) (#44)
+
 ## [0.6.0] - 2026-10-24
 
  - `PUT /items/{item}` takes the bag under `bag/` with each master's renditions under `renditions/<recipe>/` (`display.jpg`, `thumb.jpg`, `tiny.jpg`, `recipe.yaml`; the back's under `back/`), refuses a deposit without them with `400 renditions`, and places them in the person's `renditions/<item>/<recipe>/` (#39)
