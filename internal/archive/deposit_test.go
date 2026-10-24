@@ -13,14 +13,21 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
 )
 
-// bag is the tar bytestone-scan deposits: a bag for item id with payload
-// data/<name> → bytes, manifests correct.
+// bag is the tar bytestone-scan deposits: the bag for item id under bag/
+// with payload data/<name> → bytes, manifests correct, and each master's
+// renditions under renditions/<recipe>/. withRenditions false leaves the
+// renditions out.
 func bag(t *testing.T, id string, payload map[string][]byte) []byte {
+	return deposit(t, id, payload, true)
+}
+
+func deposit(t *testing.T, id string, payload map[string][]byte, withRenditions bool) []byte {
 	t.Helper()
 	sum := func(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 	names := make([]string, 0, len(payload))
@@ -33,25 +40,28 @@ func bag(t *testing.T, id string, payload map[string][]byte) []byte {
 		fmt.Fprintf(&manifest, "%s  data/%s\n", sum(payload[n]), n)
 	}
 	files := []struct{ name, body string }{
-		{"bagit.txt", "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"},
-		{"bag-info.txt", "External-Identifier: " + id + "\n"},
-		{"manifest-sha256.txt", manifest.String()},
+		{"bag/bagit.txt", "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n"},
+		{"bag/bag-info.txt", "External-Identifier: " + id + "\n"},
+		{"bag/manifest-sha256.txt", manifest.String()},
+	}
+	for _, n := range names {
+		files = append(files, struct{ name, body string }{"bag/data/" + n, string(payload[n])})
+		if withRenditions && strings.HasSuffix(n, ".tif") {
+			for _, r := range []string{"display.jpg", "thumb.jpg", "tiny.jpg"} {
+				files = append(files, struct{ name, body string }{"renditions/3/" + r, r + " of " + n})
+			}
+			files = append(files, struct{ name, body string }{"renditions/3/recipe.yaml", "version: 3\nmaster: " + sum(payload[n]) + "\n"})
+		}
 	}
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
-	write := func(name string, body []byte) {
-		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write(body); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, f := range files {
-		write(f.name, []byte(f.body))
-	}
-	for _, n := range names {
-		write("data/"+n, payload[n])
+		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(f.body)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
@@ -152,6 +162,11 @@ func TestDepositRefusals(t *testing.T) {
 	}
 	if resp := do(t, srv, "PUT", "/items/2", []byte("not a tar"), nil); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("not a tar: %d", resp.StatusCode)
+	}
+	var bare Refusal
+	resp = do(t, srv, "PUT", "/items/2", deposit(t, "2", map[string][]byte{"front.tif": []byte("another")}, false), &bare)
+	if resp.StatusCode != http.StatusBadRequest || bare.Status != "renditions" || bare.File != "renditions/" {
+		t.Errorf("no renditions: %d %+v", resp.StatusCode, bare)
 	}
 	if resp := do(t, srv, "PUT", "/items/7", bag(t, "7", map[string][]byte{"front.tif": []byte("x")}), nil); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("not reserved: %d", resp.StatusCode)

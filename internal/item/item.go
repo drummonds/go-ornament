@@ -1,9 +1,10 @@
 // Package item is the archive's items: one BagIt bag per archived thing,
-// kept in its home person's items/ (docs/archive.md). Item ids are one
-// Crockford series across every person, separate from person ids. The
-// archive service hands an id out (Reserve), takes the bag for it
-// (Deposit) and answers with a receipt: the bag is held, its checksums
-// verified, or it is refused.
+// kept in its home person's items/, with its renditions beside it under
+// renditions/ (docs/archive.md). Item ids are one Crockford series across
+// every person, separate from person ids. The archive service hands an id
+// out (Reserve), takes the deposit for it (Deposit: the bag and each
+// master's renditions) and answers with a receipt: the bag is held, its
+// checksums verified, or it is refused.
 package item
 
 import (
@@ -18,10 +19,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"gopkg.in/yaml.v3"
 )
 
 // Status is where an item id stands.
@@ -55,6 +58,15 @@ var (
 type BagError struct{ Reason string }
 
 func (e *BagError) Error() string { return "bad bag: " + e.Reason }
+
+// A RenditionError is a deposit without the renditions the archive asks
+// for: under renditions/<recipe>/, and back/ for a back master, each
+// master's display.jpg, thumb.jpg, tiny.jpg and a recipe.yaml naming it.
+// File is the path in the deposit that is missing or wrong, or the
+// master (data/...) that has no renditions.
+type RenditionError struct{ File, Reason string }
+
+func (e *RenditionError) Error() string { return "renditions: " + e.File + " " + e.Reason }
 
 // A DuplicateError is a picture the archive already holds, byte for byte,
 // as part of item Of, homed with Home.
@@ -160,6 +172,11 @@ func (it *Items) dir(home, id pid.ID) string {
 	return filepath.Join(it.root, "people", filepath.FromSlash(home.Dir()), "items", id.String())
 }
 
+// renditions is where id's renditions live: the person's renditions/<id>/.
+func (it *Items) renditions(home, id pid.ID) string {
+	return filepath.Join(it.root, "people", filepath.FromSlash(home.Dir()), "renditions", id.String())
+}
+
 // Reserve gives out the next item id for a bag homed with home, and marks
 // it on disk so the id stays taken across restarts.
 func (it *Items) Reserve(home pid.ID) (pid.ID, error) {
@@ -189,12 +206,15 @@ func (e *entry) receipt(id pid.ID) Receipt {
 	return Receipt{Item: id, Home: e.home, Status: e.status, Payload: e.payload}
 }
 
-// Deposit takes the bag for a reserved id, as a tar of the bag's directory
-// (bagit.txt, bag-info.txt, the manifests, data/), verifies it and puts it
-// in place. The same bag for a held id is held again (the receipt is the
-// same); another bag for it is ErrConflict; a bag holding a picture some
-// item already holds is a DuplicateError, and the id stays reserved.
-func (it *Items) Deposit(id pid.ID, bag io.Reader) (Receipt, error) {
+// Deposit takes the deposit for a reserved id: a tar holding the bag
+// under bag/ (bagit.txt, bag-info.txt, the manifests, data/) and each
+// master's renditions under renditions/<recipe>/ (the back's under back/).
+// It verifies both and puts the bag in items/<id> and the renditions in
+// renditions/<id>/<recipe>. The same bag for a held id is held again (the
+// receipt is the same, the renditions in place are kept); another bag for
+// it is ErrConflict; a bag holding a picture some item already holds is a
+// DuplicateError, and the id stays reserved.
+func (it *Items) Deposit(id pid.ID, deposit io.Reader) (Receipt, error) {
 	it.mu.Lock()
 	defer it.mu.Unlock()
 	e, ok := it.items[id]
@@ -209,7 +229,7 @@ func (it *Items) Deposit(id pid.ID, bag io.Reader) (Receipt, error) {
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return Receipt{}, err
 	}
-	payload, err := unpack(staging, id, bag)
+	payload, recipe, err := unpack(staging, id, deposit)
 	if err != nil {
 		if e.status == Held {
 			_ = os.RemoveAll(staging)
@@ -231,12 +251,28 @@ func (it *Items) Deposit(id pid.ID, bag io.Reader) (Receipt, error) {
 			return Receipt{}, &DuplicateError{Of: of, Home: it.items[of].home, File: file}
 		}
 	}
-	if err := os.Rename(staging, final); err != nil {
+	if err := it.place(staging, final, it.renditions(e.home, id), recipe); err != nil {
 		return Receipt{}, err
 	}
 	e.status, e.payload = Held, payload
 	it.remember(id, payload)
 	return e.receipt(id), nil
+}
+
+// place moves the verified deposit at staging into the archive: the
+// renditions first, since they are derived and harmless if a crash
+// leaves them, then the bag, then the staging directory goes.
+func (it *Items) place(staging, bag, renditions, recipe string) error {
+	if err := os.MkdirAll(renditions, 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(filepath.Join(staging, "renditions", recipe), filepath.Join(renditions, recipe)); err != nil {
+		return err
+	}
+	if err := os.Rename(filepath.Join(staging, "bag"), bag); err != nil {
+		return err
+	}
+	return os.RemoveAll(staging)
 }
 
 func (it *Items) remember(id pid.ID, payload map[string]string) {
@@ -283,13 +319,118 @@ func clear(dir string) error {
 	return nil
 }
 
-// unpack extracts the tar into dst and verifies it as id's bag, returning
-// the payload manifest.
-func unpack(dst string, id pid.ID, r io.Reader) (map[string]string, error) {
+// unpack extracts the deposit into dst and verifies it: the bag under
+// bag/ as id's, and the renditions for its masters. It returns the
+// payload manifest and the recipe version the renditions are at.
+func unpack(dst string, id pid.ID, r io.Reader) (map[string]string, string, error) {
 	if err := extract(dst, r); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return verify(dst, id)
+	bag := filepath.Join(dst, "bag")
+	if _, err := os.Stat(bag); errors.Is(err, fs.ErrNotExist) {
+		return nil, "", &BagError{"no bag/ in the deposit"}
+	} else if err != nil {
+		return nil, "", err
+	}
+	payload, err := verify(bag, id)
+	if err != nil {
+		return nil, "", err
+	}
+	recipe, err := verifyRenditions(filepath.Join(dst, "renditions"), payload)
+	if err != nil {
+		return nil, "", err
+	}
+	return payload, recipe, nil
+}
+
+// renditionSet is what each master's renditions consist of.
+var renditionSet = []string{"display.jpg", "thumb.jpg", "tiny.jpg", "recipe.yaml"}
+
+// verifyRenditions checks the renditions at dir (the deposit's
+// renditions/) against the bag's payload: one recipe version, holding a
+// whole set of files for the front and, under back/, for a back master
+// if there is one; every recipe.yaml names a master in the payload, and
+// every picture in the payload has its set. It returns the recipe version.
+func verifyRenditions(dir string, payload map[string]string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && len(entries) == 0) {
+		return "", &RenditionError{"renditions/", "none in the deposit"}
+	}
+	if err != nil {
+		return "", err
+	}
+	var recipes []string
+	for _, d := range entries {
+		if d.IsDir() {
+			recipes = append(recipes, d.Name())
+		}
+	}
+	switch len(recipes) {
+	case 0:
+		return "", &RenditionError{"renditions/", "no recipe version in it"}
+	case 1:
+	default:
+		return "", &RenditionError{"renditions/", "more than one recipe version"}
+	}
+	recipe := recipes[0]
+	masters := map[string]string{} // sha256 → payload file, the pictures
+	for file, sum := range payload {
+		if picture(file) {
+			masters[sum] = file
+		}
+	}
+	covered := map[string]bool{}
+	sets := []string{""}
+	if _, err := os.Stat(filepath.Join(dir, recipe, "back")); err == nil {
+		sets = append(sets, "back/")
+	}
+	for _, set := range sets {
+		setDir := filepath.Join(dir, recipe, set)
+		label := "renditions/" + recipe + "/" + set
+		for _, name := range renditionSet {
+			if fi, err := os.Stat(filepath.Join(setDir, name)); err != nil || !fi.Mode().IsRegular() {
+				return "", &RenditionError{label + name, "missing"}
+			}
+		}
+		master, err := recipeMaster(filepath.Join(setDir, "recipe.yaml"))
+		if err != nil {
+			return "", &RenditionError{label + "recipe.yaml", err.Error()}
+		}
+		file, inBag := masters[master]
+		if !inBag {
+			return "", &RenditionError{label + "recipe.yaml", "names a master not in the bag"}
+		}
+		covered[file] = true
+	}
+	var missing []string
+	for _, file := range masters {
+		if !covered[file] {
+			missing = append(missing, file)
+		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		return "", &RenditionError{missing[0], "has no renditions"}
+	}
+	return recipe, nil
+}
+
+// recipeMaster is the master's sha256 a recipe.yaml names.
+func recipeMaster(p string) (string, error) {
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return "", err
+	}
+	var recipe struct {
+		Master string `yaml:"master"`
+	}
+	if err := yaml.Unmarshal(raw, &recipe); err != nil {
+		return "", fmt.Errorf("not a recipe: %w", err)
+	}
+	if len(recipe.Master) != sha256.Size*2 {
+		return "", errors.New("names no master")
+	}
+	return strings.ToLower(recipe.Master), nil
 }
 
 // extract writes the tar's regular files and directories under dst,
@@ -306,7 +447,7 @@ func extract(dst string, r io.Reader) error {
 		}
 		name := path.Clean(h.Name)
 		if path.IsAbs(name) || name == ".." || strings.HasPrefix(name, "../") {
-			return &BagError{"path outside the bag: " + h.Name}
+			return &BagError{"path outside the deposit: " + h.Name}
 		}
 		target := filepath.Join(dst, filepath.FromSlash(name))
 		switch h.Typeflag {

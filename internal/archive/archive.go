@@ -42,8 +42,9 @@ type Entry struct {
 //	GET /people[?q=words]     the register's entries, by id; with q, those whose name or short form holds every word
 //	GET /people/{id}          the person's record
 //	POST /people/{id}/items   reserve the next item id, homed with the person: 201, the receipt (reserved)
-//	PUT /items/{item}         deposit the bag for a reserved id, a tar of its directory: 201 held, 200 if held already
-//	                          with the same checksums; 400 a bad bag; 404 not reserved; 409 a Refusal
+//	PUT /items/{item}         deposit for a reserved id: a tar of the bag under bag/ and its renditions under
+//	                          renditions/<recipe>/: 201 held, 200 if held already with the same checksums;
+//	                          400 a bad bag, or a Refusal (renditions); 404 not reserved; 409 a Refusal
 //	GET /items/{item}         the receipt: reserved, or held with the bag's manifest
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -55,11 +56,13 @@ func (s *Service) Handler() http.Handler {
 	return mux
 }
 
-// Refusal is the body of a 409: why the archive will not hold the bag.
+// Refusal is the body of a 409, or of a 400 for renditions: why the
+// archive will not hold the deposit.
 type Refusal struct {
 	// Status is "duplicate" (a picture in the bag is held already, as part
-	// of DuplicateOf, homed with Home) or "conflict" (the id holds a bag
-	// with other checksums).
+	// of DuplicateOf, homed with Home), "conflict" (the id holds a bag
+	// with other checksums) or "renditions" (File is the rendition missing
+	// or wrong, or the master with none).
 	Status      string `json:"status"`
 	DuplicateOf pid.ID `json:"duplicate_of,omitempty"`
 	Home        pid.ID `json:"home,omitempty"`
@@ -96,6 +99,7 @@ func (s *Service) deposit(w http.ResponseWriter, r *http.Request) {
 	receipt, err := s.items.Deposit(id, r.Body)
 	var dup *item.DuplicateError
 	var bad *item.BagError
+	var missing *item.RenditionError
 	switch {
 	case err == nil:
 		status := http.StatusCreated
@@ -109,6 +113,8 @@ func (s *Service) deposit(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusConflict, Refusal{Status: "conflict"})
 	case errors.As(err, &dup):
 		writeJSONStatus(w, http.StatusConflict, Refusal{Status: "duplicate", DuplicateOf: dup.Of, Home: dup.Home, File: dup.File})
+	case errors.As(err, &missing):
+		writeJSONStatus(w, http.StatusBadRequest, Refusal{Status: "renditions", File: missing.File})
 	case errors.As(err, &bad):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
