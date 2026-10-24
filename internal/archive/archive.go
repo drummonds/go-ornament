@@ -1,23 +1,31 @@
 // Package archive is the archive service: the HTTP API through which the
-// bytestone archive is read, and in time written (docs/archive.md, stage
-// 2). This slice reads the register: the people in it, matched by name,
-// and a person's record.
+// bytestone archive is read and written (docs/archive.md, stage 2). It
+// reads the register: the people in it, matched by name, and a person's
+// record. It takes deposits: an item id reserved under its home person,
+// the bag put for it, and the receipt for either.
 package archive
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
+	"git.bytestone.uk/hum3/life-weaver/internal/item"
 	"git.bytestone.uk/hum3/life-weaver/internal/person"
 	"git.bytestone.uk/hum3/life-weaver/internal/pid"
 )
 
-// Service serves one loaded register.
-type Service struct{ reg *person.Register }
+// Service serves one loaded register and the archive's items.
+type Service struct {
+	reg   *person.Register
+	items *item.Items
+}
 
-// New serves reg.
-func New(reg *person.Register) *Service { return &Service{reg: reg} }
+// New serves reg and items.
+func New(reg *person.Register, items *item.Items) *Service {
+	return &Service{reg: reg, items: items}
+}
 
 // Entry is a person as the register lists them: enough to pick one by.
 type Entry struct {
@@ -31,13 +39,95 @@ type Entry struct {
 
 // Handler routes the API:
 //
-//	GET /people[?q=words]   the register's entries, by id; with q, those whose name or short form holds every word
-//	GET /people/{id}        the person's record
+//	GET /people[?q=words]     the register's entries, by id; with q, those whose name or short form holds every word
+//	GET /people/{id}          the person's record
+//	POST /people/{id}/items   reserve the next item id, homed with the person: 201, the receipt (reserved)
+//	PUT /items/{item}         deposit the bag for a reserved id, a tar of its directory: 201 held, 200 if held already
+//	                          with the same checksums; 400 a bad bag; 404 not reserved; 409 a Refusal
+//	GET /items/{item}         the receipt: reserved, or held with the bag's manifest
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /people", s.people)
 	mux.HandleFunc("GET /people/{id}", s.person)
+	mux.HandleFunc("POST /people/{id}/items", s.reserve)
+	mux.HandleFunc("PUT /items/{item}", s.deposit)
+	mux.HandleFunc("GET /items/{item}", s.item)
 	return mux
+}
+
+// Refusal is the body of a 409: why the archive will not hold the bag.
+type Refusal struct {
+	// Status is "duplicate" (a picture in the bag is held already, as part
+	// of DuplicateOf, homed with Home) or "conflict" (the id holds a bag
+	// with other checksums).
+	Status      string `json:"status"`
+	DuplicateOf pid.ID `json:"duplicate_of,omitempty"`
+	Home        pid.ID `json:"home,omitempty"`
+	File        string `json:"file,omitempty"`
+}
+
+func (s *Service) reserve(w http.ResponseWriter, r *http.Request) {
+	home, err := pid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if _, ok := s.reg.Get(home); !ok {
+		http.Error(w, "no person "+home.String(), http.StatusNotFound)
+		return
+	}
+	id, err := s.items.Reserve(home)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	receipt, _ := s.items.Get(id)
+	w.Header().Set("Location", "/items/"+id.String())
+	writeJSONStatus(w, http.StatusCreated, receipt)
+}
+
+func (s *Service) deposit(w http.ResponseWriter, r *http.Request) {
+	id, err := pid.Parse(r.PathValue("item"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	before, known := s.items.Get(id)
+	receipt, err := s.items.Deposit(id, r.Body)
+	var dup *item.DuplicateError
+	var bad *item.BagError
+	switch {
+	case err == nil:
+		status := http.StatusCreated
+		if known && before.Status == item.Held {
+			status = http.StatusOK
+		}
+		writeJSONStatus(w, status, receipt)
+	case errors.Is(err, item.ErrNotReserved):
+		http.Error(w, "no item "+id.String()+" reserved", http.StatusNotFound)
+	case errors.Is(err, item.ErrConflict):
+		writeJSONStatus(w, http.StatusConflict, Refusal{Status: "conflict"})
+	case errors.As(err, &dup):
+		writeJSONStatus(w, http.StatusConflict, Refusal{Status: "duplicate", DuplicateOf: dup.Of, Home: dup.Home, File: dup.File})
+	case errors.As(err, &bad):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	default:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s *Service) item(w http.ResponseWriter, r *http.Request) {
+	id, err := pid.Parse(r.PathValue("item"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	receipt, ok := s.items.Get(id)
+	if !ok {
+		http.Error(w, "no item "+id.String(), http.StatusNotFound)
+		return
+	}
+	writeJSON(w, receipt)
 }
 
 func (s *Service) people(w http.ResponseWriter, r *http.Request) {
@@ -78,8 +168,11 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, p)
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
+func writeJSON(w http.ResponseWriter, v any) { writeJSONStatus(w, http.StatusOK, v) }
+
+func writeJSONStatus(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(v)
