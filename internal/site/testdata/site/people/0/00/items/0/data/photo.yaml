@@ -1,0 +1,10 @@
+id: "0"
+batch: 20261024-1
+scan: 1
+description: Four wardens at the railings
+credit: © Example Family, CC BY 4.0
+claims:
+  - kind: back
+    value: ARP 1939
+    source: back
+    read: transcribed

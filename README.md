@@ -58,7 +58,12 @@ life-weaver dir jm1fj00      # 3/0j/m1/fj/00
 | `sources` | Markdown lines |
 
 Every file a record names is published, so a photograph or document goes
-into a record only once its rights allow it on a public site.
+into a record only once its rights allow it on a public site. The
+person's held items follow the albums, each shown from its renditions
+(`thumb.jpg` linking to `display.jpg`, the back beside the front) with
+the caption and credit of its `photo.yaml`; the masters are never
+published, and an item with no renditions is left off and reported by
+the build.
 
 ## Vocabulary
 
