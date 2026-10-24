@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-24
+
+ - The archive service, first slice (stage 2 of `docs/archive.md`): `life-weaver serve` serves the register over HTTP, `GET /people[?q=words]` (entries whose name or short form holds every word of `q`) and `GET /people/{id}` (the record as JSON). `task serve` runs it; `.env` may set `BYTESTONE_ARCHIVE` and `BYTESTONE_ADDR`; the site preview is `task preview`; One directory per person in the archive, `people/<dir>/` with `person.yaml`, `files/`, `items/`, `renditions/`, found from the id by length-first Crockford pairs (`0/00`, `1/01/00`, `3/0j/m1/fj/00`; `life-weaver dir`); record file paths are relative to it. `deposits/` goes: the lecture's files are Victoria Drummond's. `task person:pull ID=…` and `person:push` sync one person entire
+
+### Added
+
+- The archive service, first slice (stage 2 of `docs/archive.md`): `life-weaver serve` serves the register over HTTP, `GET /people[?q=words]` (entries whose name or short form holds every word of `q`) and `GET /people/{id}` (the record as JSON). `task serve` runs it; `.env` may set `BYTESTONE_ARCHIVE` and `BYTESTONE_ADDR`; the site preview is `task preview` (#23)
+
+### Changed
+
+- One directory per person in the archive, `people/<dir>/` with `person.yaml`, `files/`, `items/`, `renditions/`, found from the id by length-first Crockford pairs (`0/00`, `1/01/00`, `3/0j/m1/fj/00`; `life-weaver dir`); record file paths are relative to it. `deposits/` goes: the lecture's files are Victoria Drummond's. `task person:pull ID=…` and `person:push` sync one person entire (#28)
+
 ## [0.3.0] - 2026-10-24
 
  - The records and the files they name are the bytestone archive on the NAS (`/volume1/H3Archive/bytestone`: `people/`, `deposits/`, `items/`, `renditions/`), the primary store; the repo keeps only the builder. `life-weaver build -archive DIR` replaces `-people` and `-root`; the laptop builds from a mirror of the register and deposits (`task archive:pull`, `archive:push`, `deposit:lecture`). Design in `docs/archive.md`; `data/people` from the repo: the records live in the archive
