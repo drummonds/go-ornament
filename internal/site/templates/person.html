@@ -55,6 +55,15 @@
 </section>
 {{end}}
 
+{{with .Items}}
+<section class="items">
+<h2>Items</h2>
+<ul class="photos">
+{{range .}}<li><figure><div class="sides"><a href="{{.Front.Display}}"><img src="{{.Front.Thumb}}" alt="{{.Caption}}" loading="lazy"></a>{{with .Back}}<a class="back" href="{{.Display}}"><img src="{{.Thumb}}" alt="the back" loading="lazy"></a>{{end}}</div><figcaption>{{.Caption}}{{with .Credit}} <small>{{.}}</small>{{end}} <small class="item">Item <code>{{.ID}}</code></small></figcaption></figure></li>
+{{end}}</ul>
+</section>
+{{end}}
+
 {{with .Resources}}
 <section class="resources">
 <h2>Documents</h2>

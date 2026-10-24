@@ -67,7 +67,7 @@ func build(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := site.Build(reg, *out); err != nil {
+	if err := site.Build(reg, *out, os.Stderr); err != nil {
 		return err
 	}
 	fmt.Printf("%d people → %s\n", len(reg.People), *out)

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-10-25
+
+ - The person page shows the held items: after the albums, an *Items* section with each item's front `thumb.jpg` linking to its `display.jpg` from the latest recipe under `renditions/<item>/`, the back beside it when there is one, caption from `photo.yaml` (`description`, else what the back says) and credit; an item with no renditions is left off and the build reports it (#40)
+
+### Added
+
+- The person page shows the held items: after the albums, an *Items* section with each item's front `thumb.jpg` linking to its `display.jpg` from the latest recipe under `renditions/<item>/`, the back beside it when there is one, caption from `photo.yaml` (`description`, else what the back says) and credit; an item with no renditions is left off and the build reports it (#40) (#40)
+
 ## [0.7.0] - 2026-10-24
 
  - `GET /version` says which life-weaver release the archive service is, and `serve` prints it on starting (#44)
