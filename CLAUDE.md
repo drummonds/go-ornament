@@ -2,15 +2,19 @@
 
 Read the global instructions first; this file adds only what is repo-specific.
 
-- The builder for i.bytestone.uk. `data/people/<id>.yaml` are the records
-  (primary); `site/` is derived and gitignored. README has the record
-  format and the vocabulary — use those names in code, tests and docs.
+- The builder for i.bytestone.uk. The records (`people/<id>.yaml`) and
+  the files they name are the bytestone archive on the NAS, not in this
+  repo (`docs/archive.md`: endpoint, layout, stages); the laptop works
+  from a mirror at `~/.local/share/bytestone/archive`. `site/` is derived
+  and gitignored. README has the record format and the vocabulary — use
+  those names in code, tests and docs.
 - IDs are `internal/pid`: Crockford base32, lower case. Never introduce
   another encoding or a case-sensitive one; file names and URLs are the
   same string.
 - Victoria Drummond's documents and photographs come from the sibling
   checkout `../victoria-drummond-lecture`; `task lecture` renders them
-  there. Its `ATTRIBUTIONS.md` is the rights register: a record names only
-  files marked *Ours* or *Public domain*, or licensed for public use.
-- Tests use fixtures under `testdata/`, never the real records or the
-  lecture repo.
+  there and `task deposit:lecture` copies them into the mirror. Its
+  `ATTRIBUTIONS.md` is the rights register: a record names only files
+  marked *Ours* or *Public domain*, or licensed for public use.
+- Tests use fixtures under `testdata/`, never the archive or the lecture
+  repo.
