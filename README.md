@@ -87,12 +87,29 @@ task lecture:files     # its images, script and outputs → Victoria Drummond's 
 task site              # lecture, lecture:files, build
 task archive:push      # mirror → NAS (adds and updates; never deletes on the NAS)
 task person:push ID=0  # one person entire
-task serve             # preview site/ locally
+task serve             # the archive service's API over the mirror (below)
+task preview           # preview site/ locally
 task check             # fmt, vet, test
 ```
 
 Edit a record in the mirror, then `task archive:push` or `person:push`.
 `tp pages deploy` sends `site/` to its host.
+
+`.env` (gitignored; `.env.example`) may set `BYTESTONE_ARCHIVE`, the
+archive the build and the service read, and `BYTESTONE_ADDR`, where the
+service listens; the defaults are the mirror and `localhost:8321`.
+
+## The archive service
+
+`life-weaver serve` is the API the archive's clients use
+([docs/archive.md](docs/archive.md), stage 2). Its first slice reads the
+register; bytestone-scan uses it to find a batch's home person.
+
+| Call | Answer |
+|---|---|
+| `GET /people` | Every entry in the register, by id: `id`, `name`, `short`, `summary`, `born`, `died` |
+| `GET /people?q=words` | The entries whose name or short form holds every word, case-insensitively |
+| `GET /people/{id}` | The person's record as JSON, the YAML fields under the same names; `404` if there is none, `400` if the id does not parse |
 
 ## Links
 

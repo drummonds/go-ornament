@@ -1,13 +1,18 @@
 version: '3'
 
+# .env (gitignored; see .env.example) may set BYTESTONE_ARCHIVE and BYTESTONE_ADDR.
+dotenv: ['.env']
+
 vars:
   LECTURE: ../victoria-drummond-lecture
   # The bytestone archive: the primary store, on the NAS. See docs/archive.md.
   NAS: humphrey@10.0.0.1
   NAS_PORT: 5522
   ARCHIVE: /volume1/H3Archive/bytestone
-  # The laptop's mirror: the people tree without items/ and renditions/.
-  MIRROR: '{{.HOME}}/.local/share/bytestone/archive'
+  # The archive the build and the service read: the laptop's mirror unless .env says otherwise.
+  MIRROR: '{{.BYTESTONE_ARCHIVE | default (printf "%s/.local/share/bytestone/archive" .HOME)}}'
+  # Where task serve listens.
+  ADDR: '{{.BYTESTONE_ADDR | default "localhost:8321"}}'
   RSYNC: rsync -az --chmod=D755,F644 -e "ssh -p {{.NAS_PORT}} -o BatchMode=yes"
   # What the mirror leaves on the NAS.
   BULK: --exclude items/ --exclude renditions/
@@ -95,6 +100,10 @@ tasks:
       - task: lecture:files
       - task: build
   serve:
+    desc: Run the archive service's API over the archive (BYTESTONE_ARCHIVE, BYTESTONE_ADDR from .env)
+    cmds:
+      - go run ./cmd/life-weaver serve -archive {{.MIRROR}} -addr {{.ADDR}}
+  preview:
     desc: Serve site/ locally for preview
     cmds:
       - task-plus pages -site i
