@@ -1,7 +1,7 @@
-// life-weaver builds the static site of lives from a directory of person
-// records.
+// life-weaver builds the static site of lives from the bytestone archive:
+// the register of person records and the files they name.
 //
-//	life-weaver build [-people data/people] [-root .] [-out site]
+//	life-weaver build [-archive DIR] [-out site]
 //	life-weaver id 20000000000     print the URL form of a number
 //	life-weaver id jm1fj00         print the number behind a URL form
 package main
@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/person"
@@ -37,21 +38,26 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-people DIR] [-root DIR] [-out DIR]\n       life-weaver id NUMBER|CODE")
+	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver id NUMBER|CODE")
 	os.Exit(2)
+}
+
+// defaultArchive is the local mirror of the archive's people and deposits.
+func defaultArchive() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local/share/bytestone/archive")
 }
 
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	people := fs.String("people", "data/people", "directory of person records, <id>.yaml")
-	root := fs.String("root", ".", "directory the records' file paths are relative to")
+	archive := fs.String("archive", defaultArchive(), "the archive (or a mirror of it): people/<id>.yaml, and the files the records name relative to it")
 	out := fs.String("out", "site", "output directory")
 	_ = fs.Parse(args) // ExitOnError
-	reg, err := person.Load(*people)
+	reg, err := person.Load(filepath.Join(*archive, "people"))
 	if err != nil {
 		return err
 	}
-	if err := site.Build(reg, *root, *out); err != nil {
+	if err := site.Build(reg, *archive, *out); err != nil {
 		return err
 	}
 	fmt.Printf("%d people → %s\n", len(reg.People), *out)

@@ -5,6 +5,10 @@ life history for each person, one page each, as a cross between an
 encyclopaedia entry and a family-tree profile. The aim is a place for
 twenty billion lives; the first is Victoria Drummond.
 
+The records and files are not in this repo. They are the
+[bytestone archive](docs/archive.md) on the NAS; this repo is the builder
+that turns the archive into the site.
+
 ## IDs
 
 Each person has a number. In URLs and file names it is written in
@@ -21,8 +25,9 @@ life-weaver id jm1fj00       # 20000000000
 
 ## Records
 
-`data/people/<id>.yaml`, one per person. File paths are relative to the
-repo root, so a record may draw on a sibling checkout.
+`people/<id>.yaml` in the archive, one per person. File paths are
+relative to the archive root, so a record names a deposit's file as
+`deposits/victoria-drummond-lecture/images/father.jpg`.
 
 | Field | What |
 |---|---|
@@ -51,17 +56,26 @@ into a record only once its rights allow it on a public site.
 | Event | A dated, placed moment: birth, death, burial, marriage |
 | Album, Photo | Pictures we may publish, with credit |
 | Resource | A document about the person the site publishes |
+| Archive | The primary store on the NAS: the register, deposits, items and renditions ([docs/archive.md](docs/archive.md)) |
+| Deposit | Files a depositor contributed, kept as laid out, that records name by path |
+| Mirror | The laptop's copy of the archive's register and deposits, which the build reads |
 | Site | The static output: `/` index, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
 
 ## Usage
 
 ```sh
-task build     # data/people → site/
-task lecture   # render the Victoria Drummond lecture deck in ../victoria-drummond-lecture
-task site      # both
-task serve     # preview site/ locally
-task check     # fmt, vet, test
+task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): people/, deposits/
+task build             # mirror → site/
+task lecture           # render the Victoria Drummond lecture deck in ../victoria-drummond-lecture
+task deposit:lecture   # its images, script and outputs → the mirror's deposits/victoria-drummond-lecture
+task site              # lecture, deposit, build
+task archive:push      # mirror → NAS (adds and updates; never deletes on the NAS)
+task serve             # preview site/ locally
+task check             # fmt, vet, test
 ```
+
+Edit a record in the mirror, then `task archive:push`. `tp pages deploy`
+sends `site/` to its host.
 
 ## Links
 

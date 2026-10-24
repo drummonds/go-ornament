@@ -25,6 +25,13 @@ From a handful of YAML files to many lives.
 - #9 Build only the pages whose records changed
 - #10 Search and an index by name, place and year
 
+## Archive
+
+The bytestone archive on the NAS as the primary store (docs/archive.md); stage 1 is #22.
+- #23 Archive service with an API owning the archive tree; every CLI a client of it, with start and stop for a local instance
+- #24 Build on the NAS and publish NAS → site; a publication mark per person so only changed people are rebuilt and sent
+- #25 Past 1–2 TB: items sharded by id prefix, the monthly fixity run, the offsite copy
+
 ## Own infrastructure
 
 i.bytestone.uk on its own host, no longer rebuilt as a static site.

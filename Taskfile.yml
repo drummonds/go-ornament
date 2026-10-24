@@ -2,6 +2,13 @@ version: '3'
 
 vars:
   LECTURE: ../victoria-drummond-lecture
+  # The bytestone archive: the primary store, on the NAS. See docs/archive.md.
+  NAS: humphrey@10.0.0.1
+  NAS_PORT: 5522
+  ARCHIVE: /volume1/H3Archive/bytestone
+  # The laptop's mirror of the archive's people/ and deposits/ (not items/).
+  MIRROR: '{{.HOME}}/.local/share/bytestone/archive'
+  RSYNC: rsync -az --chmod=D755,F644 -e "ssh -p {{.NAS_PORT}} -o BatchMode=yes"
 
 tasks:
   fmt:
@@ -28,19 +35,47 @@ tasks:
       - task: lint
       - task: test
 
-  build:
-    desc: Build the site from data/people into site/
+  archive:pull:
+    desc: Mirror the archive's people/ and deposits/ from the NAS, the NAS winning
     cmds:
-      - go run ./cmd/life-weaver build -people data/people -root . -out site
+      - mkdir -p {{.MIRROR}}/people {{.MIRROR}}/deposits
+      - '{{.RSYNC}} --delete {{.NAS}}:{{.ARCHIVE}}/people/ {{.MIRROR}}/people/'
+      - '{{.RSYNC}} --delete {{.NAS}}:{{.ARCHIVE}}/deposits/ {{.MIRROR}}/deposits/'
+  archive:push:
+    desc: Send the mirror's people/ and deposits/ to the NAS (adds and updates; never deletes there)
+    cmds:
+      - 'ssh -p {{.NAS_PORT}} {{.NAS}} mkdir -p {{.ARCHIVE}}/people {{.ARCHIVE}}/deposits {{.ARCHIVE}}/items {{.ARCHIVE}}/renditions'
+      - '{{.RSYNC}} {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
+      - '{{.RSYNC}} {{.MIRROR}}/deposits/ {{.NAS}}:{{.ARCHIVE}}/deposits/'
+  archive:diff:
+    desc: What archive:push would send
+    cmds:
+      - '{{.RSYNC}} -n -i {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
+      - '{{.RSYNC}} -n -i {{.MIRROR}}/deposits/ {{.NAS}}:{{.ARCHIVE}}/deposits/'
+
   lecture:
     desc: Build the Victoria Drummond lecture's deck (HTML bundle, PDF, PPTX, notes) in the sibling repo
     dir: '{{.LECTURE}}'
     cmds:
       - task slides pdf notes pptx deck
+  deposit:lecture:
+    desc: Put the lecture's images, script and built outputs into the mirror as the deposit victoria-drummond-lecture
+    vars:
+      D: '{{.MIRROR}}/deposits/victoria-drummond-lecture'
+    cmds:
+      - mkdir -p {{.D}}
+      - rsync -a --delete --exclude '@eaDir' --exclude 'contact/' {{.LECTURE}}/images/ {{.D}}/images/
+      - rsync -a --delete {{.LECTURE}}/build/deck/ {{.D}}/deck/
+      - cp {{.LECTURE}}/lecture.md {{.LECTURE}}/build/slides.pdf {{.LECTURE}}/build/slides.pptx {{.LECTURE}}/build/notes.pdf {{.D}}/
+  build:
+    desc: Build the site from the mirror into site/
+    cmds:
+      - go run ./cmd/life-weaver build -archive {{.MIRROR}} -out site
   site:
-    desc: Build the lecture outputs, then the site
+    desc: Build the lecture, deposit it, then the site
     cmds:
       - task: lecture
+      - task: deposit:lecture
       - task: build
   serve:
     desc: Serve site/ locally for preview
@@ -51,6 +86,7 @@ tasks:
     desc: Render the project docs into docs/
     cmds:
       - task-plus md2html --file index.md --dst docs
+      - task-plus md2html --file docs/archive.md --dst docs
   clean:
     desc: Remove build output
     cmds:
