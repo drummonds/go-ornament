@@ -10,6 +10,8 @@ builds:
     binary: life-weaver
     env:
       - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X main.release={{.Tag}}
     goos:
       - linux
       - darwin
