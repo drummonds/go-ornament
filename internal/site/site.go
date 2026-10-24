@@ -26,8 +26,8 @@ var tmpl = template.Must(template.ParseFS(files, "templates/*.html"))
 var md = goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Typographer))
 
 // Build writes the site for reg into out. File paths in the records are
-// resolved against root.
-func Build(reg *person.Register, root, out string) error {
+// resolved against each person's directory.
+func Build(reg *person.Register, out string) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func Build(reg *person.Register, root, out string) error {
 		return err
 	}
 	for _, p := range reg.People {
-		if err := buildPerson(reg, p, root, filepath.Join(out, p.ID.String())); err != nil {
+		if err := buildPerson(reg, p, filepath.Join(out, p.ID.String())); err != nil {
 			return fmt.Errorf("%s: %w", p.ID, err)
 		}
 	}
@@ -76,7 +76,8 @@ type documentPage struct {
 	Body  template.HTML
 }
 
-func buildPerson(reg *person.Register, p *person.Person, root, dir string) error {
+func buildPerson(reg *person.Register, p *person.Person, dir string) error {
+	root := p.Dir
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

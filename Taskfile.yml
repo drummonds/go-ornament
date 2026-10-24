@@ -6,9 +6,11 @@ vars:
   NAS: humphrey@10.0.0.1
   NAS_PORT: 5522
   ARCHIVE: /volume1/H3Archive/bytestone
-  # The laptop's mirror of the archive's people/ and deposits/ (not items/).
+  # The laptop's mirror: the people tree without items/ and renditions/.
   MIRROR: '{{.HOME}}/.local/share/bytestone/archive'
   RSYNC: rsync -az --chmod=D755,F644 -e "ssh -p {{.NAS_PORT}} -o BatchMode=yes"
+  # What the mirror leaves on the NAS.
+  BULK: --exclude items/ --exclude renditions/
 
 tasks:
   fmt:
@@ -36,32 +38,47 @@ tasks:
       - task: test
 
   archive:pull:
-    desc: Mirror the archive's people/ and deposits/ from the NAS, the NAS winning
+    desc: Mirror the archive's people tree from the NAS (records and files, not items or renditions), the NAS winning
     cmds:
-      - mkdir -p {{.MIRROR}}/people {{.MIRROR}}/deposits
-      - '{{.RSYNC}} --delete {{.NAS}}:{{.ARCHIVE}}/people/ {{.MIRROR}}/people/'
-      - '{{.RSYNC}} --delete {{.NAS}}:{{.ARCHIVE}}/deposits/ {{.MIRROR}}/deposits/'
+      - mkdir -p {{.MIRROR}}/people
+      - '{{.RSYNC}} --delete {{.BULK}} {{.NAS}}:{{.ARCHIVE}}/people/ {{.MIRROR}}/people/'
   archive:push:
-    desc: Send the mirror's people/ and deposits/ to the NAS (adds and updates; never deletes there)
+    desc: Send the mirror's people tree to the NAS (adds and updates; never deletes there)
     cmds:
-      - 'ssh -p {{.NAS_PORT}} {{.NAS}} mkdir -p {{.ARCHIVE}}/people {{.ARCHIVE}}/deposits {{.ARCHIVE}}/items {{.ARCHIVE}}/renditions'
-      - '{{.RSYNC}} {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
-      - '{{.RSYNC}} {{.MIRROR}}/deposits/ {{.NAS}}:{{.ARCHIVE}}/deposits/'
+      - 'ssh -p {{.NAS_PORT}} {{.NAS}} mkdir -p {{.ARCHIVE}}/people'
+      - '{{.RSYNC}} {{.BULK}} {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
   archive:diff:
     desc: What archive:push would send
     cmds:
-      - '{{.RSYNC}} -n -i {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
-      - '{{.RSYNC}} -n -i {{.MIRROR}}/deposits/ {{.NAS}}:{{.ARCHIVE}}/deposits/'
+      - '{{.RSYNC}} -n -i {{.BULK}} {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
+  person:pull:
+    desc: 'Mirror one person entire, items and renditions included: task person:pull ID=0'
+    requires: {vars: [ID]}
+    vars:
+      DIR:
+        sh: go run ./cmd/life-weaver dir {{.ID}}
+    cmds:
+      - mkdir -p {{.MIRROR}}/people/{{.DIR}}
+      - '{{.RSYNC}} --delete {{.NAS}}:{{.ARCHIVE}}/people/{{.DIR}}/ {{.MIRROR}}/people/{{.DIR}}/'
+  person:push:
+    desc: 'Send one person entire to the NAS (adds and updates; never deletes there): task person:push ID=0'
+    requires: {vars: [ID]}
+    vars:
+      DIR:
+        sh: go run ./cmd/life-weaver dir {{.ID}}
+    cmds:
+      - 'ssh -p {{.NAS_PORT}} {{.NAS}} mkdir -p {{.ARCHIVE}}/people/{{.DIR}}'
+      - '{{.RSYNC}} {{.MIRROR}}/people/{{.DIR}}/ {{.NAS}}:{{.ARCHIVE}}/people/{{.DIR}}/'
 
   lecture:
     desc: Build the Victoria Drummond lecture's deck (HTML bundle, PDF, PPTX, notes) in the sibling repo
     dir: '{{.LECTURE}}'
     cmds:
       - task slides pdf notes pptx deck
-  deposit:lecture:
-    desc: Put the lecture's images, script and built outputs into the mirror as the deposit victoria-drummond-lecture
+  lecture:files:
+    desc: Put the lecture's images, script and built outputs into Victoria Drummond's files/ in the mirror
     vars:
-      D: '{{.MIRROR}}/deposits/victoria-drummond-lecture'
+      D: '{{.MIRROR}}/people/0/00/files'
     cmds:
       - mkdir -p {{.D}}
       - rsync -a --delete --exclude '@eaDir' --exclude 'contact/' {{.LECTURE}}/images/ {{.D}}/images/
@@ -72,10 +89,10 @@ tasks:
     cmds:
       - go run ./cmd/life-weaver build -archive {{.MIRROR}} -out site
   site:
-    desc: Build the lecture, deposit it, then the site
+    desc: Build the lecture, place its files, then build the site
     cmds:
       - task: lecture
-      - task: deposit:lecture
+      - task: lecture:files
       - task: build
   serve:
     desc: Serve site/ locally for preview

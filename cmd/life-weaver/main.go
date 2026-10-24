@@ -4,6 +4,7 @@
 //	life-weaver build [-archive DIR] [-out site]
 //	life-weaver id 20000000000     print the URL form of a number
 //	life-weaver id jm1fj00         print the number behind a URL form
+//	life-weaver dir jm1fj00        print the person's directory under people/
 package main
 
 import (
@@ -28,6 +29,8 @@ func main() {
 		err = build(os.Args[2:])
 	case "id":
 		err = id(os.Args[2:])
+	case "dir":
+		err = dir(os.Args[2:])
 	default:
 		usage()
 	}
@@ -38,7 +41,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver id NUMBER|CODE")
+	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver id NUMBER|CODE\n       life-weaver dir NUMBER|CODE")
 	os.Exit(2)
 }
 
@@ -57,7 +60,7 @@ func build(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := site.Build(reg, *archive, *out); err != nil {
+	if err := site.Build(reg, *out); err != nil {
 		return err
 	}
 	fmt.Printf("%d people → %s\n", len(reg.People), *out)
@@ -77,5 +80,20 @@ func id(args []string) error {
 		return err
 	}
 	fmt.Println(uint64(n))
+	return nil
+}
+
+// dir prints the person's directory under people/ (pid.Dir).
+func dir(args []string) error {
+	if len(args) != 1 {
+		usage()
+	}
+	var p pid.ID
+	if n, err := strconv.ParseUint(args[0], 10, 64); err == nil {
+		p = pid.ID(n)
+	} else if p, err = pid.Parse(args[0]); err != nil {
+		return err
+	}
+	fmt.Println(p.Dir())
 	return nil
 }

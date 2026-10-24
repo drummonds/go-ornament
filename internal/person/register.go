@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -20,16 +21,30 @@ type Register struct {
 	byID   map[pid.ID]*Person
 }
 
-// Load reads dir/<id>.yaml for every id and checks each record against the
-// others: every parent and spouse must be a record in the register.
+// Load reads every person.yaml below dir, each in the person's own
+// directory (pid.Dir), and checks each record against the others: every
+// parent and spouse must be a record in the register.
 func Load(dir string) (*Register, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == recordFile {
+			paths = append(paths, path)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
 	reg := &Register{byID: map[pid.ID]*Person{}}
 	for _, path := range paths {
-		p, err := loadFile(path)
+		p, err := loadFile(dir, path)
 		if err != nil {
 			return nil, err
 		}
@@ -61,11 +76,19 @@ func Load(dir string) (*Register, error) {
 	return reg, nil
 }
 
-func loadFile(path string) (*Person, error) {
-	base := strings.TrimSuffix(filepath.Base(path), ".yaml")
-	id, err := pid.Parse(base)
+// recordFile is the record's name in the person's directory.
+const recordFile = "person.yaml"
+
+// loadFile reads the record at path; its directory, relative to the
+// register's root, must be the person's (pid.Dir).
+func loadFile(root, path string) (*Person, error) {
+	rel, err := filepath.Rel(root, filepath.Dir(path))
 	if err != nil {
-		return nil, fmt.Errorf("%s: file name is not an id: %w", filepath.Base(path), err)
+		return nil, err
+	}
+	id, err := pid.ParseDir(filepath.ToSlash(rel))
+	if err != nil {
+		return nil, fmt.Errorf("%s: not a person's directory: %w", rel, err)
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -78,6 +101,7 @@ func loadFile(path string) (*Person, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	p.ID = id
+	p.Dir = filepath.Dir(path)
 	if err := p.validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

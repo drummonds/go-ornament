@@ -49,9 +49,11 @@ type Link struct {
 	URL   string `yaml:"url"`
 }
 
-// Person is one record. File paths are relative to the register's root.
+// Person is one record. File paths are relative to Dir, the person's
+// directory in the archive, which holds the record and everything of theirs.
 type Person struct {
 	ID        pid.ID     `yaml:"-"`
+	Dir       string     `yaml:"-"`
 	Name      string     `yaml:"name"`
 	Short     string     `yaml:"short"`
 	Summary   string     `yaml:"summary"`
