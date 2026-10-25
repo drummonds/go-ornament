@@ -48,6 +48,7 @@ life-weaver dir jm1fj00      # 3/0j/m1/fj/00
 |---|---|
 | `name`, `short` | Full name; the short form links use |
 | `summary` | One line under the name |
+| `portrait` | A file under `files/`, the picture at the head of the page |
 | `born`, `died`, `buried` | `date` (ISO prefix: `1894`, `1894-10`, `1894-10-14`) and `place` |
 | `parents` | IDs. Children and siblings are derived from these |
 | `marriages` | `spouse` ID, `date`, `place`; recorded once, shown on both pages |
@@ -59,9 +60,10 @@ life-weaver dir jm1fj00      # 3/0j/m1/fj/00
 
 Every file a record names is published, so a photograph or document goes
 into a record only once its rights allow it on a public site. The
-person's held items follow the albums, each shown from its renditions
-(`thumb.jpg` linking to `display.jpg`, the back beside the front) with
-the caption and credit of its `photo.yaml`; the masters are never
+person's held items follow the albums as a gallery of thumbnails, each
+linking to the item's page at `/<id>/items/<item>/`: the front, the back
+when there is one, and what its `photo.yaml` says (description, claims
+with their sources, provenance, credit, batch). The masters are never
 published, and an item with no renditions is left off and reported by
 the build.
 

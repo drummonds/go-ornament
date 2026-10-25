@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Item.Caption}}</title>
+<link rel="stylesheet" href="../../../style.css">
+<link rel="icon" href="../../../favicon.svg">
+</head>
+<body>
+<header class="site"><a href="../../../">Lives</a> › <a href="../../">{{.P.Name}}</a></header>
+<main>
+<article class="item">
+<h1>{{.Item.Caption}}</h1>
+{{with .Item.Record.Credit}}<p class="lifespan">{{.}}</p>{{end}}
+<div class="sides">
+<figure><img src="display.jpg" alt="{{.Item.Caption}}"><figcaption>Front</figcaption></figure>
+{{if .Item.HasBack}}<figure><img src="back/display.jpg" alt="The back of the print"><figcaption>Back</figcaption></figure>{{end}}
+</div>
+<section class="record">
+<h2>What is known</h2>
+<table>
+<tbody>
+{{with .Item.Record.Description}}<tr><th>Description</th><td>{{.}}</td></tr>
+{{end}}{{range .Item.Record.Claims}}<tr><th>{{.Label}}</th><td>{{.Said}}{{with .From}} <small class="kind">{{.}}</small>{{end}}</td></tr>
+{{end}}{{with .Item.Record.Provenance}}<tr><th>Provenance</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.Record.Credit}}<tr><th>Credit</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.Record.Batch}}<tr><th>Scanned in batch</th><td><code>{{.}}</code></td></tr>
+{{end}}</tbody>
+</table>
+</section>
+</article>
+</main>
+<footer>Item <code>{{.Item.ID}}</code>, held with record <code>{{.P.ID}}</code>. Built by <a href="https://git.bytestone.uk/hum3/life-weaver">life-weaver</a>.</footer>
+</body>
+</html>
