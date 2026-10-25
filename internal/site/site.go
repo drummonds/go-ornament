@@ -1,7 +1,7 @@
 // Package site renders a Register as a static site: an index at /, a page
 // per person at /<id>/, and under it the person's photographs, documents
-// (Markdown documents rendered as pages at /<id>/<name>/) and the
-// renditions of their held items (/<id>/items/<item>/).
+// (Markdown documents rendered as pages at /<id>/<name>/) and a page per
+// held item (/<id>/items/<item>/) with its renditions.
 package site
 
 import (
@@ -57,6 +57,7 @@ func Build(reg *person.Register, out string, log io.Writer) error {
 type personPage struct {
 	P         *person.Person
 	Family    person.Family
+	Portrait  string // the published portrait, relative to the page; "" for none
 	Bio       template.HTML
 	Albums    []albumView
 	Items     []itemView
@@ -83,12 +84,24 @@ type documentPage struct {
 	Body  template.HTML
 }
 
+type itemPage struct {
+	P    *person.Person
+	Item itemView
+}
+
 func buildPerson(reg *person.Register, p *person.Person, dir string, log io.Writer) error {
 	root := p.Dir
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	page := personPage{P: p, Family: reg.Family(p)}
+	if p.Portrait != "" {
+		name, err := publish(root, p.Portrait, dir)
+		if err != nil {
+			return err
+		}
+		page.Portrait = name
+	}
 	bio, err := markdown(p.Bio)
 	if err != nil {
 		return err
@@ -117,6 +130,11 @@ func buildPerson(reg *person.Register, p *person.Person, dir string, log io.Writ
 		return err
 	}
 	page.Items = items
+	for _, it := range items {
+		if err := render(filepath.Join(dir, "items", it.ID.String(), "index.html"), "item.html", itemPage{P: p, Item: it}); err != nil {
+			return fmt.Errorf("item %s: %w", it.ID, err)
+		}
+	}
 	for _, id := range skipped {
 		_, _ = fmt.Fprintf(log, "%s: item %s has no renditions; left off the page\n", p.ID, id)
 	}

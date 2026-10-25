@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-10-25
+
+ - Items on the person page are laid out like an album, one thumbnail each linking to the item's own page at `/<id>/items/<item>/`, which shows the front, the back when there is one, and the photo record: description, the claims (date taken, photographer, what the back says) with their sources, provenance, credit and batch (#50); The person page opens with a portrait, the new record field `portrait` (a file under `files/`), beside the name and summary; the *Family* table goes, the facts panel already listing the family (#51); `task lecture`, `task lecture:files` and `task site`: the site build no longer renders the Victoria Drummond lecture and pulls its files into the mirror; the lecture repo puts them into the archive (#53)
+
+### Changed
+
+- Items on the person page are laid out like an album, one thumbnail each linking to the item's own page at `/<id>/items/<item>/`, which shows the front, the back when there is one, and the photo record: description, the claims (date taken, photographer, what the back says) with their sources, provenance, credit and batch (#50) (#50)
+- The person page opens with a portrait, the new record field `portrait` (a file under `files/`), beside the name and summary; the *Family* table goes, the facts panel already listing the family (#51) (#51)
+
+### Removed
+
+- `task lecture`, `task lecture:files` and `task site`: the site build no longer renders the Victoria Drummond lecture and pulls its files into the mirror; the lecture repo puts them into the archive (#53) (#53)
+
 ## [0.8.0] - 2026-10-25
 
  - The person page shows the held items: after the albums, an *Items* section with each item's front `thumb.jpg` linking to its `display.jpg` from the latest recipe under `renditions/<item>/`, the back beside it when there is one, caption from `photo.yaml` (`description`, else what the back says) and credit; an item with no renditions is left off and the build reports it (#40)

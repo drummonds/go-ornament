@@ -12,10 +12,9 @@ Read the global instructions first; this file adds only what is repo-specific.
 - IDs are `internal/pid`: Crockford base32, lower case. Never introduce
   another encoding or a case-sensitive one; URLs use the id and the
   archive uses `pid.Dir` of it, nothing else.
-- Victoria Drummond's documents and photographs come from the sibling
-  checkout `../victoria-drummond-lecture`; `task lecture` renders them
-  there and `task lecture:files` copies them into Victoria Drummond's
-  `files/` in the mirror. Its
+- Victoria Drummond's documents and photographs are the lecture repo's
+  (`../victoria-drummond-lecture`), which puts them into her `files/` in
+  the archive itself (#53); this repo only builds from the archive. Its
   `ATTRIBUTIONS.md` is the rights register: a record names only files
   marked *Ours* or *Public domain*, or licensed for public use.
 - Tests use fixtures under `testdata/`, never the archive or the lecture

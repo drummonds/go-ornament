@@ -75,11 +75,37 @@ func TestBuildPersonPage(t *testing.T) {
 		`href="talk/"`, "Talk script",
 		`href="talk.pdf"`, "Slides",
 		`src="photo.jpg"`, "Ada as a baby", "© Example Family",
+		`<img class="portrait" src="photo.jpg"`,
 		`href="https://en.wikipedia.org/wiki/Example"`,
 		"A book.",
 	)
+	if strings.Contains(page, `class="family"`) {
+		t.Error("0/index.html has a Family section; the facts panel already lists the family")
+	}
 	father := read(t, filepath.Join(out, "1", "index.html"))
-	wantAll(t, "1/index.html", father, `href="../0/"`, "Ada Example")
+	wantAll(t, "1/index.html", father, `href="../0/"`, ">Ada<") // the facts panel uses the short form
+	if strings.Contains(father, `class="portrait"`) {
+		t.Error("1/index.html has a portrait though the record names none")
+	}
+}
+
+// A portrait the record names but the archive lacks fails the build, like any file.
+func TestBuildMissingPortrait(t *testing.T) {
+	people := filepath.Join(t.TempDir(), "people")
+	if err := os.MkdirAll(filepath.Join(people, "0/00"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(people, "0/00/person.yaml"), []byte("name: A\nportrait: files/face.jpg\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := person.Load(people)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = Build(reg, t.TempDir(), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "face.jpg") {
+		t.Errorf("Build() error = %v, want one naming the missing portrait", err)
+	}
 }
 
 func TestBuildCopiesFiles(t *testing.T) {
@@ -153,20 +179,22 @@ func TestBuildMissingFile(t *testing.T) {
 	}
 }
 
-// The person page shows the held items from their renditions (#40).
+// The person page shows the held items from their renditions (#40), laid
+// out like an album, each linking to the item's own page (#50).
 func TestBuildShowsHeldItems(t *testing.T) {
 	out, log := buildLogged(t)
 	page := read(t, filepath.Join(out, "0", "index.html"))
 	wantAll(t, "0/index.html", page,
 		`<section class="items">`,
-		`href="items/0/display.jpg"`, `src="items/0/thumb.jpg"`,
-		`href="items/0/back/display.jpg"`, `src="items/0/back/thumb.jpg"`,
+		`href="items/0/"`, `src="items/0/thumb.jpg"`,
 		"Four wardens at the railings", "© Example Family, CC BY 4.0",
-		`href="items/1/display.jpg"`, `src="items/1/thumb.jpg"`,
+		`href="items/1/"`, `src="items/1/thumb.jpg"`,
 		"Megginch, the lawn", // no description: the caption is what the back says
 	)
-	if strings.Contains(page, "items/1/back/") {
-		t.Error("0/index.html shows a back for item 1, which has none")
+	for _, back := range []string{"items/0/back/", "items/1/back/"} {
+		if strings.Contains(page, back) {
+			t.Errorf("0/index.html shows %s: the back belongs on the item page", back)
+		}
 	}
 	if strings.Contains(page, "items/2/") || strings.Contains(page, "No renditions yet") {
 		t.Error("0/index.html shows item 2, which has no renditions")
@@ -186,6 +214,30 @@ func TestBuildShowsHeldItems(t *testing.T) {
 	father := read(t, filepath.Join(out, "1", "index.html"))
 	if strings.Contains(father, `class="items"`) {
 		t.Error("1/index.html has an items section though the person has no items")
+	}
+}
+
+// The item page holds the front, the back and everything the photo record says (#50).
+func TestBuildItemPage(t *testing.T) {
+	out := build(t)
+	page := read(t, filepath.Join(out, "0", "items", "0", "index.html"))
+	wantAll(t, "0/items/0/index.html", page,
+		"<title>Four wardens at the railings</title>",
+		`href="../../"`, "Ada Example",
+		`src="display.jpg"`, `src="back/display.jpg"`,
+		"Lady Strange Envelope", "© Example Family, CC BY 4.0", "20261024-1",
+		"Date taken", "1939", "about",
+		"Photographer", "A. Example", "a relative",
+		"ARP 1939", "the back of the print",
+		"Item <code>0</code>",
+	)
+	frontOnly := read(t, filepath.Join(out, "0", "items", "1", "index.html"))
+	wantAll(t, "0/items/1/index.html", frontOnly, "<title>Megginch, the lawn</title>", `src="display.jpg"`)
+	if strings.Contains(frontOnly, "back/display.jpg") {
+		t.Error("0/items/1/index.html shows a back for item 1, which has none")
+	}
+	if _, err := os.Stat(filepath.Join(out, "0", "items", "2")); err == nil {
+		t.Error("0/items/2 built though the item has no renditions")
 	}
 }
 
