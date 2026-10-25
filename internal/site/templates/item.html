@@ -14,8 +14,10 @@
 <h1>{{.Item.Caption}}</h1>
 {{with .Item.Record.Credit}}<p class="lifespan">{{.}}</p>{{end}}
 <div class="sides">
-<figure><img src="display.jpg" alt="{{.Item.Caption}}"><figcaption>Front</figcaption></figure>
-{{if .Item.HasBack}}<figure><img src="back/display.jpg" alt="The back of the print"><figcaption>Back</figcaption></figure>{{end}}
+<figure><img src="{{.Item.Front.Display}}" alt="{{.Item.Caption}}"><figcaption>Front</figcaption>
+{{template "copies" .Item.Front.Copies}}</figure>
+{{if .Item.HasBack}}<figure><img src="{{.Item.Back.Display}}" alt="The back of the print"><figcaption>Back</figcaption>
+{{template "copies" .Item.Back.Copies}}</figure>{{end}}
 </div>
 <section class="record">
 <h2>What is known</h2>
@@ -34,3 +36,9 @@
 <footer>Item <code>{{.Item.ID}}</code>, held with record <code>{{.P.ID}}</code>. Built by <a href="https://git.bytestone.uk/hum3/life-weaver">life-weaver</a>.</footer>
 </body>
 </html>
+{{define "copies"}}<table class="copies">
+<thead><tr><th>Copy</th><th>File</th><th>Pixels</th><th>Resolution</th><th>Size</th></tr></thead>
+<tbody>
+{{range .}}<tr><th>{{.Name}}</th><td><a href="{{.Href}}"{{if eq .Name "Master"}} download{{end}}>{{.Format}}</a></td><td>{{.Pixels}}</td><td>{{.Resolution}}</td><td>{{.FileSize}}</td></tr>
+{{end}}</tbody>
+</table>{{end}}

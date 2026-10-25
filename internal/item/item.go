@@ -153,7 +153,7 @@ func (it *Items) index(home pid.ID, dir string) error {
 		}
 		e := &entry{home: home, status: Reserved}
 		if !reserved {
-			payload, err := readManifest(filepath.Join(dir, d.Name()))
+			payload, err := Manifest(filepath.Join(dir, d.Name()))
 			if err != nil {
 				return fmt.Errorf("item %s: %w", id, err)
 			}
@@ -498,7 +498,7 @@ func verify(dir string, id pid.ID) (map[string]string, error) {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	payload, err := readManifest(dir)
+	payload, err := Manifest(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -525,8 +525,9 @@ func verify(dir string, id pid.ID) (map[string]string, error) {
 	return payload, nil
 }
 
-// readManifest is the bag's payload manifest, manifest-sha256.txt.
-func readManifest(bagDir string) (map[string]string, error) {
+// Manifest is the bag's payload manifest, manifest-sha256.txt: path
+// within the bag → sha256.
+func Manifest(bagDir string) (map[string]string, error) {
 	m, err := manifest(filepath.Join(bagDir, "manifest-sha256.txt"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, &BagError{"no manifest-sha256.txt"}

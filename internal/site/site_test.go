@@ -261,9 +261,73 @@ func TestBuildPublishesTheLatestRecipe(t *testing.T) {
 			t.Errorf("%s differs from %s", f.dst, f.src)
 		}
 	}
-	for _, f := range []string{"0/items/0/tiny.jpg", "0/items/0/recipe.yaml", "0/items/0/front.tif", "0/items/2"} {
+	for _, f := range []string{"0/items/0/recipe.yaml", "0/items/0/back/recipe.yaml", "0/items/2"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err == nil {
-			t.Errorf("%s published; only thumb and display should be", f)
+			t.Errorf("%s published; the recipe is the archive's", f)
+		}
+	}
+}
+
+// The item page lists each side's copies: the master from the bag, named
+// by the recipe's sha256 in the payload manifest, with its ppi from
+// photo.yaml, and the display, thumbnail and tiny renditions, each with
+// its pixel and file size and a link (#58).
+func TestBuildItemPageListsCopies(t *testing.T) {
+	out := build(t)
+	page := read(t, filepath.Join(out, "0", "items", "0", "index.html"))
+	wantAll(t, "0/items/0/index.html", page,
+		`<table class="copies">`,
+		`<th>Master</th>`, `<th>Display</th>`, `<th>Thumbnail</th>`, `<th>Tiny</th>`,
+		`<a href="front.tif" download>TIFF</a>`, `4 × 3`, `600 ppi`, `300 B`,
+		`<a href="display.jpg">JPEG</a>`, `24 × 16`, `290 B`,
+		`<a href="thumb.jpg">JPEG</a>`, `12 × 8`,
+		`<a href="tiny.jpg">JPEG</a>`, `6 × 4`,
+		`<a href="back.tif" download>TIFF</a>`, `3 × 2`, `300 ppi`, `282 B`,
+		`<a href="back/display.jpg">JPEG</a>`, `<a href="back/thumb.jpg">JPEG</a>`, `<a href="back/tiny.jpg">JPEG</a>`,
+	)
+	frontOnly := read(t, filepath.Join(out, "0", "items", "1", "index.html"))
+	wantAll(t, "0/items/1/index.html", frontOnly, `<a href="front.tif" download>TIFF</a>`, `4 × 3`)
+	for _, absent := range []string{"ppi", "back.tif", "back/"} {
+		if strings.Contains(frontOnly, absent) {
+			t.Errorf("0/items/1/index.html holds %q: the record gives no master_ppi and the item has no back", absent)
+		}
+	}
+}
+
+// The masters and every rendition but the recipe are published beside
+// the item page, byte for byte (#58).
+func TestBuildPublishesTheMasters(t *testing.T) {
+	out := build(t)
+	for _, f := range []struct{ src, dst string }{
+		{"testdata/site/people/0/00/items/0/data/front.tif", "0/items/0/front.tif"},
+		{"testdata/site/people/0/00/items/0/data/back.tif", "0/items/0/back.tif"},
+		{"testdata/site/people/0/00/renditions/0/2/tiny.jpg", "0/items/0/tiny.jpg"},
+		{"testdata/site/people/0/00/renditions/0/2/back/tiny.jpg", "0/items/0/back/tiny.jpg"},
+		{"testdata/site/people/0/00/items/1/data/front.tif", "0/items/1/front.tif"},
+	} {
+		src, _ := os.ReadFile(f.src)
+		dst, err := os.ReadFile(filepath.Join(out, f.dst))
+		if err != nil {
+			t.Errorf("%s: %v", f.dst, err)
+			continue
+		}
+		if !bytes.Equal(src, dst) {
+			t.Errorf("%s differs from %s", f.dst, f.src)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(out, "0", "items", "1", "back.tif")); err == nil {
+		t.Error("0/items/1/back.tif published though item 1 has no back renditions")
+	}
+}
+
+// File sizes read as people say them: bytes, then kB and MB to three figures.
+func TestFileSize(t *testing.T) {
+	for _, c := range []struct {
+		n    int64
+		want string
+	}{{290, "290 B"}, {999, "999 B"}, {8512, "8.5 kB"}, {264359, "264 kB"}, {3136832, "3.1 MB"}, {72834222, "73 MB"}} {
+		if got := fileSize(c.n); got != c.want {
+			t.Errorf("fileSize(%d) = %q, want %q", c.n, got, c.want)
 		}
 	}
 }
