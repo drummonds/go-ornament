@@ -48,6 +48,7 @@ life-weaver dir jm1fj00      # 3/0j/m1/fj/00
 |---|---|
 | `name`, `short` | Full name; the short form links use |
 | `summary` | One line under the name |
+| `portrait` | A file under `files/`, the picture at the head of the page |
 | `born`, `died`, `buried` | `date` (ISO prefix: `1894`, `1894-10`, `1894-10-14`) and `place` |
 | `parents` | IDs. Children and siblings are derived from these |
 | `marriages` | `spouse` ID, `date`, `place`; recorded once, shown on both pages |

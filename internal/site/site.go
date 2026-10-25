@@ -57,6 +57,7 @@ func Build(reg *person.Register, out string, log io.Writer) error {
 type personPage struct {
 	P         *person.Person
 	Family    person.Family
+	Portrait  string // the published portrait, relative to the page; "" for none
 	Bio       template.HTML
 	Albums    []albumView
 	Items     []itemView
@@ -89,6 +90,13 @@ func buildPerson(reg *person.Register, p *person.Person, dir string, log io.Writ
 		return err
 	}
 	page := personPage{P: p, Family: reg.Family(p)}
+	if p.Portrait != "" {
+		name, err := publish(root, p.Portrait, dir)
+		if err != nil {
+			return err
+		}
+		page.Portrait = name
+	}
 	bio, err := markdown(p.Bio)
 	if err != nil {
 		return err

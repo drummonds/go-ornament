@@ -25,7 +25,10 @@ header.site a { text-decoration: none; color: var(--muted); }
 h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 .25rem; }
 h2 { font-size: 1.3rem; border-bottom: 1px solid var(--rule); padding-bottom: .2rem; margin-top: 2rem; }
 .bio h2:first-child { margin-top: 0; }
-.family, .album, .items, .resources, .links, .sources { clear: both; }
+.album, .items, .resources, .links, .sources { clear: both; }
+.person > header.with-portrait { display: flex; gap: 1.5rem; align-items: flex-start; margin-bottom: 1rem; }
+.portrait { width: 10rem; flex: none; border: 1px solid var(--rule); border-radius: 4px; }
+@media (max-width: 40rem) { .portrait { width: 6rem; } }
 .lifespan, .years, .kind, figcaption small, footer { color: var(--muted); }
 .lifespan { margin: 0; }
 .summary { font-size: 1.1rem; margin: .5rem 0 1rem; }
