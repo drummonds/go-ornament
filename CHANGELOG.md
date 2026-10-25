@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-10-25
+
+ - The item page lists each side's copies under its picture: the master from the bag (format, pixel size, `master_ppi` from `photo.yaml`, file size) as a download, and the display, thumbnail and tiny renditions with theirs, each a link (#58); The masters are published: the build copies each side's master, the payload file its `recipe.yaml` names, beside the item page under its own name (`items/<item>/front.tif`), and the tiny rendition with it; `recipe.yaml` stays the archive's (#58)
+
+### Added
+
+- The item page lists each side's copies under its picture: the master from the bag (format, pixel size, `master_ppi` from `photo.yaml`, file size) as a download, and the display, thumbnail and tiny renditions with theirs, each a link (#58) (#58)
+
+### Changed
+
+- The masters are published: the build copies each side's master, the payload file its `recipe.yaml` names, beside the item page under its own name (`items/<item>/front.tif`), and the tiny rendition with it; `recipe.yaml` stays the archive's (#58) (#58)
+
 ## [0.9.0] - 2026-10-25
 
  - Items on the person page are laid out like an album, one thumbnail each linking to the item's own page at `/<id>/items/<item>/`, which shows the front, the back when there is one, and the photo record: description, the claims (date taken, photographer, what the back says) with their sources, provenance, credit and batch (#50); The person page opens with a portrait, the new record field `portrait` (a file under `files/`), beside the name and summary; the *Family* table goes, the facts panel already listing the family (#51); `task lecture`, `task lecture:files` and `task site`: the site build no longer renders the Victoria Drummond lecture and pulls its files into the mirror; the lecture repo puts them into the archive (#53)
