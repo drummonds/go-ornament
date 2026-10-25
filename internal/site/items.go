@@ -14,31 +14,64 @@ import (
 	"git.bytestone.uk/hum3/life-weaver/internal/pid"
 )
 
-// itemView is one held item on the person page: the front's thumbnail
-// linking to its display rendition, the back's beside it when the item
-// has one, with the caption and credit from the photo record.
+// itemView is one held item: on the person page its front's thumbnail,
+// captioned, linking to the item's own page at items/<id>/; on that page
+// the front and back at display size with the photo record.
 type itemView struct {
 	ID      pid.ID
-	Front   sideView
-	Back    *sideView
+	Href    string // the item page, relative to the person page
+	Thumb   string // the front's thumbnail, relative to the person page
+	HasBack bool
 	Caption string
-	Credit  string
+	Record  photoRecord
 }
 
-type sideView struct {
-	Thumb, Display string
-}
-
-// photoRecord is what the page reads of the photo.yaml beside a scanned
-// picture (bytestone-scan's record): the description and credit, and the
-// claims, of which the back's transcription stands in for a description.
+// photoRecord is what the site reads of the photo.yaml beside a scanned
+// picture (bytestone-scan's record): the description, credit and
+// provenance, the batch it was scanned in, and the claims, of which the
+// back's transcription stands in for a missing description.
 type photoRecord struct {
-	Description string `yaml:"description"`
-	Credit      string `yaml:"credit"`
-	Claims      []struct {
-		Kind  string `yaml:"kind"`
-		Value string `yaml:"value"`
-	} `yaml:"claims"`
+	Description string  `yaml:"description"`
+	Credit      string  `yaml:"credit"`
+	Provenance  string  `yaml:"provenance"`
+	Batch       string  `yaml:"batch"`
+	Claims      []claim `yaml:"claims"`
+}
+
+// claim is one thing said about the photo, with where it came from.
+type claim struct {
+	Kind        string `yaml:"kind"` // date taken, photographer, back
+	Value       string `yaml:"value"`
+	Approximate bool   `yaml:"approximate"`
+	Source      string `yaml:"source"` // back, front: that side of the print; family: a relative's word
+}
+
+var claimKinds = map[string]string{"date taken": "Date taken", "photographer": "Photographer", "back": "What the back says"}
+
+var claimSources = map[string]string{"back": "the back of the print", "front": "the front of the print", "family": "a relative's word"}
+
+// Label is the claim's kind as the page names it.
+func (c claim) Label() string {
+	if l, ok := claimKinds[c.Kind]; ok {
+		return l
+	}
+	return c.Kind
+}
+
+// Said is the claim's value, "about" when approximate.
+func (c claim) Said() string {
+	if c.Approximate {
+		return "about " + c.Value
+	}
+	return c.Value
+}
+
+// From is the claim's source as the page names it.
+func (c claim) From() string {
+	if f, ok := claimSources[c.Source]; ok {
+		return f
+	}
+	return c.Source
 }
 
 func (r photoRecord) caption() string {
@@ -55,8 +88,8 @@ func (r photoRecord) caption() string {
 
 // heldItems is the person's held items under root, id ascending, with
 // the latest recipe's thumb and display renditions copied into dir under
-// items/<id>/. An item without renditions is left off and named in the
-// list of skipped ids.
+// items/<id>/ (the back's under back/). An item without renditions is
+// left off and named in the list of skipped ids.
 func heldItems(root, dir string) (shown []itemView, skipped []pid.ID, err error) {
 	ids, err := held(filepath.Join(root, "items"))
 	if err != nil {
@@ -75,18 +108,17 @@ func heldItems(root, dir string) (shown []itemView, skipped []pid.ID, err error)
 		if err != nil {
 			return nil, nil, fmt.Errorf("item %s: %w", id, err)
 		}
-		v := itemView{ID: id, Caption: rec.caption(), Credit: rec.Credit}
-		rel := filepath.Join("items", id.String())
-		v.Front, err = publishSide(recipe, filepath.Join(dir, rel), rel)
-		if err != nil {
+		rel := "items/" + id.String() + "/"
+		v := itemView{ID: id, Href: rel, Thumb: rel + "thumb.jpg", Caption: rec.caption(), Record: rec}
+		itemDir := filepath.Join(dir, "items", id.String())
+		if err := publishSide(recipe, itemDir); err != nil {
 			return nil, nil, fmt.Errorf("item %s: %w", id, err)
 		}
 		if _, err := os.Stat(filepath.Join(recipe, "back", "thumb.jpg")); err == nil {
-			back, err := publishSide(filepath.Join(recipe, "back"), filepath.Join(dir, rel, "back"), rel+"/back")
-			if err != nil {
+			if err := publishSide(filepath.Join(recipe, "back"), filepath.Join(itemDir, "back")); err != nil {
 				return nil, nil, fmt.Errorf("item %s back: %w", id, err)
 			}
-			v.Back = &back
+			v.HasBack = true
 		}
 		shown = append(shown, v)
 	}
@@ -168,16 +200,15 @@ func readPhotoRecord(path string) (photoRecord, error) {
 	return rec, yaml.Unmarshal(b, &rec)
 }
 
-// publishSide copies one side's thumb and display from recipe into dst
-// and returns their paths relative to the person page, under href.
-func publishSide(recipe, dst, href string) (sideView, error) {
+// publishSide copies one side's thumb and display from recipe into dst.
+func publishSide(recipe, dst string) error {
 	if err := os.MkdirAll(dst, 0o755); err != nil {
-		return sideView{}, err
+		return err
 	}
 	for _, name := range []string{"thumb.jpg", "display.jpg"} {
 		if _, err := publish(recipe, name, dst); err != nil {
-			return sideView{}, err
+			return err
 		}
 	}
-	return sideView{Thumb: href + "/thumb.jpg", Display: href + "/display.jpg"}, nil
+	return nil
 }
