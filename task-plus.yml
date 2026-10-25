@@ -8,7 +8,7 @@ remotes:
     token_env: BYTESTONE_FORGEJO_TOKEN
 pages_build:
   - task docs:build
-  - task site
+  - task build
 pages_deploy:
   - type: rsync
     site: life-weaver
