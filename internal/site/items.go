@@ -3,20 +3,27 @@ package site
 import (
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg" // the renditions
+	_ "image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 
+	_ "golang.org/x/image/tiff" // the masters
 	"gopkg.in/yaml.v3"
 
+	"git.bytestone.uk/hum3/life-weaver/internal/item"
 	"git.bytestone.uk/hum3/life-weaver/internal/pid"
 )
 
 // itemView is one held item: on the person page its front's thumbnail,
 // captioned, linking to the item's own page at items/<id>/; on that page
-// the front and back at display size with the photo record.
+// the front and back at display size, each side's copies, and the photo
+// record.
 type itemView struct {
 	ID      pid.ID
 	Href    string // the item page, relative to the person page
@@ -24,6 +31,67 @@ type itemView struct {
 	HasBack bool
 	Caption string
 	Record  photoRecord
+	Front   sideView
+	Back    sideView // zero when !HasBack
+}
+
+// sideView is one side of the item on its page: the display rendition
+// and the copies the reader can take, the master first.
+type sideView struct {
+	Display string // relative to the item page
+	Copies  []copyView
+}
+
+// copyView is one published copy of a side: the master from the bag, or
+// a rendition.
+type copyView struct {
+	Name   string // Master, Display, Thumbnail, Tiny
+	Href   string // relative to the item page
+	Format string // TIFF, JPEG, PNG
+	Width  int
+	Height int
+	PPI    int // the master's, from photo.yaml; 0 when not known
+	Size   int64
+}
+
+// Pixels is the copy's size as the page writes it, "4188 × 2992".
+func (c copyView) Pixels() string { return fmt.Sprintf("%d × %d", c.Width, c.Height) }
+
+// Resolution is "600 ppi", or "" when the record does not say.
+func (c copyView) Resolution() string {
+	if c.PPI == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d ppi", c.PPI)
+}
+
+// FileSize is the copy's size as people say it.
+func (c copyView) FileSize() string { return fileSize(c.Size) }
+
+// fileSize is n as "290 B", "8.5 kB", "264 kB", "3.1 MB", "73 MB":
+// bytes below a thousand, then three significant figures.
+func fileSize(n int64) string {
+	if n < 1000 {
+		return fmt.Sprintf("%d B", n)
+	}
+	v, unit := float64(n)/1000, "kB"
+	if v >= 1000 {
+		v, unit = v/1000, "MB"
+	}
+	if v < 10 {
+		return fmt.Sprintf("%.1f %s", v, unit)
+	}
+	return fmt.Sprintf("%.0f %s", v, unit)
+}
+
+var formats = map[string]string{".tif": "TIFF", ".tiff": "TIFF", ".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
+
+func format(name string) string {
+	ext := strings.ToLower(filepath.Ext(name))
+	if f, ok := formats[ext]; ok {
+		return f
+	}
+	return strings.ToUpper(strings.TrimPrefix(ext, "."))
 }
 
 // photoRecord is what the site reads of the photo.yaml beside a scanned
@@ -36,6 +104,14 @@ type photoRecord struct {
 	Provenance  string  `yaml:"provenance"`
 	Batch       string  `yaml:"batch"`
 	Claims      []claim `yaml:"claims"`
+	Front       scan    `yaml:"front"`
+	Back        scan    `yaml:"back"`
+}
+
+// scan is what the record says of one side's scanning: the master's
+// resolution.
+type scan struct {
+	MasterPPI int `yaml:"master_ppi"`
 }
 
 // claim is one thing said about the photo, with where it came from.
@@ -87,9 +163,10 @@ func (r photoRecord) caption() string {
 }
 
 // heldItems is the person's held items under root, id ascending, with
-// the latest recipe's thumb and display renditions copied into dir under
-// items/<id>/ (the back's under back/). An item without renditions is
-// left off and named in the list of skipped ids.
+// the latest recipe's renditions and the masters copied into dir under
+// items/<id>/ (the back's renditions under back/; each master under its
+// own name). An item without renditions is left off and named in the
+// list of skipped ids.
 func heldItems(root, dir string) (shown []itemView, skipped []pid.ID, err error) {
 	ids, err := held(filepath.Join(root, "items"))
 	if err != nil {
@@ -108,14 +185,17 @@ func heldItems(root, dir string) (shown []itemView, skipped []pid.ID, err error)
 		if err != nil {
 			return nil, nil, fmt.Errorf("item %s: %w", id, err)
 		}
+		bag := filepath.Join(root, "items", id.String())
 		rel := "items/" + id.String() + "/"
 		v := itemView{ID: id, Href: rel, Thumb: rel + "thumb.jpg", Caption: rec.caption(), Record: rec}
 		itemDir := filepath.Join(dir, "items", id.String())
-		if err := publishSide(recipe, itemDir); err != nil {
+		v.Front, err = publishSide(bag, recipe, "", itemDir, rec.Front.MasterPPI)
+		if err != nil {
 			return nil, nil, fmt.Errorf("item %s: %w", id, err)
 		}
 		if _, err := os.Stat(filepath.Join(recipe, "back", "thumb.jpg")); err == nil {
-			if err := publishSide(filepath.Join(recipe, "back"), filepath.Join(itemDir, "back")); err != nil {
+			v.Back, err = publishSide(bag, filepath.Join(recipe, "back"), "back/", itemDir, rec.Back.MasterPPI)
+			if err != nil {
 				return nil, nil, fmt.Errorf("item %s back: %w", id, err)
 			}
 			v.HasBack = true
@@ -200,15 +280,84 @@ func readPhotoRecord(path string) (photoRecord, error) {
 	return rec, yaml.Unmarshal(b, &rec)
 }
 
-// publishSide copies one side's thumb and display from recipe into dst.
-func publishSide(recipe, dst string) error {
+// renditions is each rendition's file and the name the page gives it,
+// in the order the page lists them after the master.
+var renditions = []struct{ file, name string }{{"display.jpg", "Display"}, {"thumb.jpg", "Thumbnail"}, {"tiny.jpg", "Tiny"}}
+
+// publishSide copies one side's master and renditions into the item's
+// directory and describes them. The renditions go under sub (""
+// for the front, "back/" for the back); the master, the payload file
+// whose sha256 the recipe names, goes beside the page under its own name.
+func publishSide(bag, recipe, sub, itemDir string, masterPPI int) (sideView, error) {
+	dst := filepath.Join(itemDir, sub)
 	if err := os.MkdirAll(dst, 0o755); err != nil {
-		return err
+		return sideView{}, err
 	}
-	for _, name := range []string{"thumb.jpg", "display.jpg"} {
-		if _, err := publish(recipe, name, dst); err != nil {
-			return err
+	master, err := masterOf(bag, recipe)
+	if err != nil {
+		return sideView{}, err
+	}
+	name, err := publish(bag, master, itemDir)
+	if err != nil {
+		return sideView{}, err
+	}
+	c, err := describe("Master", filepath.Join(itemDir, name), name)
+	if err != nil {
+		return sideView{}, err
+	}
+	c.PPI = masterPPI
+	side := sideView{Display: sub + "display.jpg", Copies: []copyView{c}}
+	for _, r := range renditions {
+		if _, err := publish(recipe, r.file, dst); err != nil {
+			return sideView{}, err
+		}
+		c, err := describe(r.name, filepath.Join(dst, r.file), sub+r.file)
+		if err != nil {
+			return sideView{}, err
+		}
+		side.Copies = append(side.Copies, c)
+	}
+	return side, nil
+}
+
+// masterOf is the path within the bag of the master the recipe names.
+func masterOf(bag, recipe string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(recipe, "recipe.yaml"))
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		Master string `yaml:"master"`
+	}
+	if err := yaml.Unmarshal(b, &r); err != nil {
+		return "", fmt.Errorf("%s: %w", filepath.Join(recipe, "recipe.yaml"), err)
+	}
+	payload, err := item.Manifest(bag)
+	if err != nil {
+		return "", err
+	}
+	for file, sum := range payload {
+		if sum == strings.ToLower(r.Master) {
+			return file, nil
 		}
 	}
-	return nil
+	return "", fmt.Errorf("%s names master %s, which the bag does not hold", filepath.Join(recipe, "recipe.yaml"), r.Master)
+}
+
+// describe is the published copy at path, linked from the page as href.
+func describe(name, path, href string) (copyView, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return copyView{}, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return copyView{}, err
+	}
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return copyView{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return copyView{Name: name, Href: href, Format: format(href), Width: cfg.Width, Height: cfg.Height, Size: info.Size()}, nil
 }

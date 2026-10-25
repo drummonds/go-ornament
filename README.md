@@ -63,9 +63,11 @@ into a record only once its rights allow it on a public site. The
 person's held items follow the albums as a gallery of thumbnails, each
 linking to the item's page at `/<id>/items/<item>/`: the front, the back
 when there is one, and what its `photo.yaml` says (description, claims
-with their sources, provenance, credit, batch). The masters are never
-published, and an item with no renditions is left off and reported by
-the build.
+with their sources, provenance, credit, batch). Under each side the page
+lists the copies a reader can take: the master from the bag (TIFF, its
+pixel size, the record's `master_ppi`, file size) as a download, and the
+display, thumbnail and tiny renditions. An item with no renditions is
+left off and reported by the build.
 
 ## Vocabulary
 

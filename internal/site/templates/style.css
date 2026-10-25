@@ -47,6 +47,9 @@ th { font-weight: 600; white-space: nowrap; width: 6rem; }
 .item .sides figure { margin: 1.5rem 0; }
 .item .sides img { max-width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; display: block; }
 .item .record th { width: 10rem; }
+.item .copies { width: auto; font-size: .85rem; margin-top: .5rem; }
+.item .copies th, .item .copies td { padding: 0.15rem 0.75rem 0.15rem 0; text-align: left; white-space: nowrap; }
+.item .copies thead th { font-weight: normal; color: var(--muted); border-bottom: 1px solid var(--rule); }
 figcaption { font-size: .85rem; margin-top: .3rem; }
 .kind { font-family: system-ui, sans-serif; font-size: .8rem; border: 1px solid var(--rule); border-radius: 3px; padding: 0 .35rem; margin-left: .25rem; }
 .people { padding-left: 1.2rem; }
