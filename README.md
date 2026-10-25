@@ -89,9 +89,6 @@ the build.
 task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): the people tree, less items and renditions
 task person:pull ID=0  # one person entire, items included
 task build             # mirror → site/
-task lecture           # render the Victoria Drummond lecture deck in ../victoria-drummond-lecture
-task lecture:files     # its images, script and outputs → Victoria Drummond's files/ in the mirror
-task site              # lecture, lecture:files, build
 task archive:push      # mirror → NAS (adds and updates; never deletes on the NAS)
 task person:push ID=0  # one person entire
 task serve             # the archive service's API over the mirror (below)
