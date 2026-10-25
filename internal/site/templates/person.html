@@ -12,10 +12,13 @@
 <header class="site"><a href="../">Lives</a></header>
 <main>
 <article class="person">
-<header>
+<header{{if .Portrait}} class="with-portrait"{{end}}>
+{{with .Portrait}}<img class="portrait" src="{{.}}" alt="{{$.P.Name}}">
+{{end}}<div>
 <h1>{{.P.Name}}</h1>
 {{with .P.Lifespan}}<p class="lifespan">{{.}}</p>{{end}}
 {{with .P.Summary}}<p class="summary">{{.}}</p>{{end}}
+</div>
 </header>
 
 <aside class="facts">
@@ -31,20 +34,6 @@
 </aside>
 
 {{with .Bio}}<section class="bio">{{.}}</section>{{end}}
-
-{{if or .Family.Parents .Family.Spouses .Family.Siblings .Family.Children}}
-<section class="family">
-<h2>Family</h2>
-<table>
-<tbody>
-{{range .Family.Parents}}<tr><th>Parent</th><td><a href="../{{.ID}}/">{{.Name}}</a></td><td class="years">{{.Years}}</td></tr>
-{{end}}{{range .Family.Spouses}}<tr><th>Spouse</th><td><a href="../{{.Person.ID}}/">{{.Person.Name}}</a>{{with .Marriage.Date.Format}}, married {{.}}{{end}}{{with .Marriage.Place}} at {{.}}{{end}}</td><td class="years">{{.Person.Years}}</td></tr>
-{{end}}{{range .Family.Siblings}}<tr><th>Sibling</th><td><a href="../{{.ID}}/">{{.Name}}</a></td><td class="years">{{.Years}}</td></tr>
-{{end}}{{range .Family.Children}}<tr><th>Child</th><td><a href="../{{.ID}}/">{{.Name}}</a></td><td class="years">{{.Years}}</td></tr>
-{{end}}</tbody>
-</table>
-</section>
-{{end}}
 
 {{range .Albums}}
 <section class="album">

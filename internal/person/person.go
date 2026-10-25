@@ -57,6 +57,7 @@ type Person struct {
 	Name      string     `yaml:"name" json:"name"`
 	Short     string     `yaml:"short" json:"short,omitempty"`
 	Summary   string     `yaml:"summary" json:"summary,omitempty"`
+	Portrait  string     `yaml:"portrait" json:"portrait,omitempty"` // a file under files/, shown at the head of the page
 	Born      Event      `yaml:"born" json:"born,omitzero"`
 	Died      Event      `yaml:"died" json:"died,omitzero"`
 	Buried    Event      `yaml:"buried" json:"buried,omitzero"`

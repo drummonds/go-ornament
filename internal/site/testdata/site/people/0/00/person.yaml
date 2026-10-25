@@ -1,6 +1,7 @@
 name: Ada Example
 short: Ada
 summary: An example engineer.
+portrait: files/photo.jpg
 born:
   date: 1894-10-14
   place: Errol

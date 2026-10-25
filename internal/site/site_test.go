@@ -75,11 +75,37 @@ func TestBuildPersonPage(t *testing.T) {
 		`href="talk/"`, "Talk script",
 		`href="talk.pdf"`, "Slides",
 		`src="photo.jpg"`, "Ada as a baby", "© Example Family",
+		`<img class="portrait" src="photo.jpg"`,
 		`href="https://en.wikipedia.org/wiki/Example"`,
 		"A book.",
 	)
+	if strings.Contains(page, `class="family"`) {
+		t.Error("0/index.html has a Family section; the facts panel already lists the family")
+	}
 	father := read(t, filepath.Join(out, "1", "index.html"))
-	wantAll(t, "1/index.html", father, `href="../0/"`, "Ada Example")
+	wantAll(t, "1/index.html", father, `href="../0/"`, ">Ada<") // the facts panel uses the short form
+	if strings.Contains(father, `class="portrait"`) {
+		t.Error("1/index.html has a portrait though the record names none")
+	}
+}
+
+// A portrait the record names but the archive lacks fails the build, like any file.
+func TestBuildMissingPortrait(t *testing.T) {
+	people := filepath.Join(t.TempDir(), "people")
+	if err := os.MkdirAll(filepath.Join(people, "0/00"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(people, "0/00/person.yaml"), []byte("name: A\nportrait: files/face.jpg\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := person.Load(people)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = Build(reg, t.TempDir(), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "face.jpg") {
+		t.Errorf("Build() error = %v, want one naming the missing portrait", err)
+	}
 }
 
 func TestBuildCopiesFiles(t *testing.T) {
