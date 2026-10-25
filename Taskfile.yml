@@ -4,7 +4,6 @@ version: '3'
 dotenv: ['.env']
 
 vars:
-  LECTURE: ../victoria-drummond-lecture
   # The bytestone archive: the primary store, on the NAS. See docs/archive.md.
   NAS: humphrey@10.0.0.1
   NAS_PORT: 5522
@@ -75,30 +74,10 @@ tasks:
       - 'ssh -p {{.NAS_PORT}} {{.NAS}} mkdir -p {{.ARCHIVE}}/people/{{.DIR}}'
       - '{{.RSYNC}} {{.MIRROR}}/people/{{.DIR}}/ {{.NAS}}:{{.ARCHIVE}}/people/{{.DIR}}/'
 
-  lecture:
-    desc: Build the Victoria Drummond lecture's deck (HTML bundle, PDF, PPTX, notes) in the sibling repo
-    dir: '{{.LECTURE}}'
-    cmds:
-      - task slides pdf notes pptx deck
-  lecture:files:
-    desc: Put the lecture's images, script and built outputs into Victoria Drummond's files/ in the mirror
-    vars:
-      D: '{{.MIRROR}}/people/0/00/files'
-    cmds:
-      - mkdir -p {{.D}}
-      - rsync -a --delete --exclude '@eaDir' --exclude 'contact/' {{.LECTURE}}/images/ {{.D}}/images/
-      - rsync -a --delete {{.LECTURE}}/build/deck/ {{.D}}/deck/
-      - cp {{.LECTURE}}/lecture.md {{.LECTURE}}/build/slides.pdf {{.LECTURE}}/build/slides.pptx {{.LECTURE}}/build/notes.pdf {{.D}}/
   build:
     desc: Build the site from the mirror into site/
     cmds:
       - go run ./cmd/life-weaver build -archive {{.MIRROR}} -out site
-  site:
-    desc: Build the lecture, place its files, then build the site
-    cmds:
-      - task: lecture
-      - task: lecture:files
-      - task: build
   serve:
     desc: Run the archive service's API over the archive (BYTESTONE_ARCHIVE, BYTESTONE_ADDR from .env)
     cmds:
