@@ -69,9 +69,13 @@ func deposit(t *testing.T, id string, payload map[string][]byte, withRenditions 
 	return buf.Bytes()
 }
 
+// do sends the request to srv, or to the full URL path when srv is nil.
 func do(t *testing.T, srv *httptest.Server, method, path string, body []byte, v any) *http.Response {
 	t.Helper()
-	req, err := http.NewRequest(method, srv.URL+path, bytes.NewReader(body))
+	if srv != nil {
+		path = srv.URL + path
+	}
+	req, err := http.NewRequest(method, path, bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}

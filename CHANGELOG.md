@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-10-26
+
+ - `GET /people/{id}/items` lists the receipts of every item homed with a person, held and reserved alike, in item-id order, one page at a time: `?limit=N` sets the page size (1000 by default and at most) and `?after=ITEM` starts past that item; a `Link: …; rel="next"` header carries the next page while items remain. `404` for a person not in the register, `400` for a limit under 1 or an `after` that is not an item id. Needed by bytestone-editor#3
+
+### Added
+
+- `GET /people/{id}/items` lists the receipts of every item homed with a person, held and reserved alike, in item-id order, one page at a time: `?limit=N` sets the page size (1000 by default and at most) and `?after=ITEM` starts past that item; a `Link: …; rel="next"` header carries the next page while items remain. `404` for a person not in the register, `400` for a limit under 1 or an `after` that is not an item id. Needed by bytestone-editor#3 (#67)
+
 ## [0.12.0] - 2026-10-26
 
  - archive.yaml at the root of every archive instance names it (`name`) and says what it is for (`purpose`: `production`, `scratch` or `scale`); the public package `archive` reads it (`archive.Load`) and `Instance.Bulk()` is the refusal a bulk writer calls before touching production. `build` and `serve` load it first, report the instance on starting and refuse a tree without the file; `task archive:pull`, `push` and `diff` carry it with the people tree; production and the mirror have theirs

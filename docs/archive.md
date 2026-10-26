@@ -85,7 +85,7 @@ to the site. Nothing goes from the site back.
 |---|---|---|
 | 1 | The endpoint; the existing records, the lecture's files and the first bag moved; `life-weaver build -archive`; the mirror with `task archive:pull` and `archive:push`; `data/` gone from the repo | #22 |
 | 1b | The layout above: one directory per person, length-first sharding; `task person:pull` and `person:push` | #28 |
-| 2 | An archive service with an API that owns the tree: deposit an item, fetch an item or its rendition, read and update the register and albums. Every CLI is a client of it; run locally, the CLI starts and stops an instance (`start`, `stop`) rather than writing the tree itself. bytestone-scan deposits bags and updates lists through it | #23: `life-weaver serve`, `GET /people[?q=]` and `GET /people/{id}`; #33: `POST /people/{id}/items`, `PUT /items/{item}`, `GET /items/{item}` (README, *The archive service*; *Depositing an item* below); the rest to come |
+| 2 | An archive service with an API that owns the tree: deposit an item, fetch an item or its rendition, read and update the register and albums. Every CLI is a client of it; run locally, the CLI starts and stops an instance (`start`, `stop`) rather than writing the tree itself. bytestone-scan deposits bags and updates lists through it | #23: `life-weaver serve`, `GET /people[?q=]` and `GET /people/{id}`; #33: `POST /people/{id}/items`, `PUT /items/{item}`, `GET /items/{item}` (README, *The archive service*; *Depositing an item* below); #67: `GET /people/{id}/items`, paged (*Listing a person's items*); the rest to come |
 | 2b | The deposit carries the item's renditions or is refused (#39, bytestone-scan#55); the person page shows held items from them (#40); `life-weaver publish` sends changed people to the NAS, builds and deploys in one command (#41) | #39, #40, #41 |
 | 3 | The build runs on the NAS and publishes NAS → site. A publication mark per person (`published.yaml`: what was last sent, from which checksums) so a publish rebuilds and sends only the people whose record or files changed, and an audit that every file on the site is in some person's mark and every mark still matches the archive. Expensive work (boat2map, renditions, thumbnails) is a per-person activity writing `derived/`, never part of a release | roadmap, *Archive*; #9 |
 | 4 | Past 1–2 TB: items sharded by id prefix, the monthly fixity run, the offsite copy | roadmap, *Archive*; bytestone-scan roadmap 10 |
@@ -103,6 +103,29 @@ every one of them, case-insensitively, in the name or the short form.
 | `malcolm geraldine` | Malcolm Example | no: each word must match |
 | `drummond` | Victoria Alexandrina Drummond, Victoria Drummond | yes |
 | `vic drum` | Victoria Alexandrina Drummond | yes: words are substrings |
+
+## Listing a person's items
+
+`GET /people/{id}/items` is the receipts of every item homed with the
+person (what `GET /items/{item}` gives for each), held and reserved alike,
+in item-id order. A person may hold thousands, so the answer is one page:
+`limit` is the page size, 1000 by default and at most; `after` is the last
+item of the page before; the next page is in a `Link` header so the body
+stays the array clients decode already. Reserved items are listed because
+"nothing to edit yet" is a different answer from "no items".
+
+| Person | `limit` | `after` | Answer |
+|---|---|---|---|
+| not in the register | any | any | `404` |
+| id does not parse | any | any | `400` |
+| in the register, no items | | | `200 []`, no `Link` |
+| holds items `2` (held), `5` (reserved); another person holds `3` | | | `200 [2, 5]`, each its receipt; no `Link` |
+| holds 1001 items | absent, or `5000` | absent | the first 1000; `Link` with `after` the 1000th and `limit=1000`: the page size is capped |
+| holds 1001 items | | the 1000th | the 1001st alone; no `Link` |
+| holds items `2`, `5`, `7` | `2` | absent | `[2, 5]`; `Link` with `after=5&limit=2` |
+| holds items `2`, `5`, `7` | `2` | `5` | `[7]`; no `Link` |
+| any | `0`, `-1`, `x` | | `400` |
+| any | | not an item id | `400` |
 
 ## Depositing an item
 
