@@ -17,7 +17,7 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/person"
+	"git.bytestone.uk/hum3/life-weaver/person"
 )
 
 //go:embed templates

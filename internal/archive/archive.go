@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
-	"git.bytestone.uk/hum3/life-weaver/internal/person"
-	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"git.bytestone.uk/hum3/life-weaver/person"
+	"git.bytestone.uk/hum3/life-weaver/pid"
 )
 
 // Service serves one loaded register and the archive's items.

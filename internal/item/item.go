@@ -23,7 +23,7 @@ import (
 	"strings"
 	"sync"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"git.bytestone.uk/hum3/life-weaver/pid"
 	"gopkg.in/yaml.v3"
 )
 

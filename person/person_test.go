@@ -3,10 +3,13 @@ package person
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"gopkg.in/yaml.v3"
+
+	"git.bytestone.uk/hum3/life-weaver/pid"
 )
 
 func TestDateFormat(t *testing.T) {
@@ -180,5 +183,47 @@ func TestLoadSetsDir(t *testing.T) {
 	p, _ := reg.Get(0)
 	if !filepath.IsAbs(p.Dir) || !strings.HasSuffix(filepath.ToSlash(p.Dir), "testdata/people/0/00") {
 		t.Errorf("Dir = %q, want the absolute path of testdata/people/0/00", p.Dir)
+	}
+}
+
+// A writer (bytestone-loader) marshals a Person and gets only what is set;
+// what the register loads marshals and loads back unchanged.
+func TestMarshalOmitsUnset(t *testing.T) {
+	cases := []struct {
+		p    Person
+		want string
+	}{
+		{Person{Name: "A"}, "name: A\n"},
+		{Person{Name: "A", Born: Event{Date: "1894"}}, "name: A\nborn:\n    date: \"1894\"\n"},
+	}
+	for _, c := range cases {
+		b, err := yaml.Marshal(&c.p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(b) != c.want {
+			t.Errorf("Marshal(%+v) =\n%s\nwant\n%s", c.p, b, c.want)
+		}
+	}
+}
+
+func TestMarshalRoundTrip(t *testing.T) {
+	reg, err := Load("testdata/people")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range reg.People {
+		b, err := yaml.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var back Person
+		if err := yaml.Unmarshal(b, &back); err != nil {
+			t.Fatalf("%s: %v\n%s", p.ID, err, b)
+		}
+		back.ID, back.Dir = p.ID, p.Dir
+		if !reflect.DeepEqual(&back, p) {
+			t.Errorf("%s: round trip differs\n%s", p.ID, b)
+		}
 	}
 }
