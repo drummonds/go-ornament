@@ -89,7 +89,7 @@ type Refusal struct {
 // serving says which release is serving and which instance it serves,
 // so a client can tell production from a scratch or scale instance.
 func (s *Service) serving(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, map[string]any{"version": s.version, "instance": map[string]string{"name": s.in.Name, "purpose": string(s.in.Purpose)}})
+	writeJSON(w, map[string]any{"version": s.version, "instance": map[string]any{"name": s.in.Name, "purpose": string(s.in.Purpose), "slot": s.in.Slot}})
 }
 
 // homed answers one page of the person's items.

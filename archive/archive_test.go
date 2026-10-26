@@ -12,9 +12,9 @@ func TestLoad(t *testing.T) {
 		dir  string
 		want Instance
 	}{
-		{"production", Instance{Name: "bytestone", Purpose: Production}},
-		{"scratch", Instance{Name: "nas-copy", Purpose: Scratch}},
-		{"scale", Instance{Name: "ladder", Purpose: Scale}},
+		{"production", Instance{Name: "bytestone", Purpose: Production}}, // slot 0, said or not
+		{"scratch", Instance{Name: "nas-copy", Purpose: Scratch, Slot: 1}},
+		{"scale", Instance{Name: "ladder", Purpose: Scale, Slot: 2}},
 	}
 	for _, c := range cases {
 		got, err := Load(filepath.Join("testdata", c.dir))
@@ -36,6 +36,9 @@ func TestLoadRefuses(t *testing.T) {
 		{"unnamed", "name"},
 		{"nopurpose", "purpose"},
 		{"badpurpose", "live"},
+		{"noslot", "slot"},     // #71: a scratch or scale instance needs a slot of its own
+		{"badslot", "slot"},    // 12 is past the ten
+		{"prodslot", "slot 0"}, // production is slot 0
 	}
 	for _, c := range cases {
 		_, err := Load(filepath.Join("testdata", c.dir))
@@ -62,5 +65,16 @@ func TestBulk(t *testing.T) {
 		if err := (Instance{Name: "x", Purpose: p}).Bulk(); err != nil {
 			t.Errorf("%s: %v", p, err)
 		}
+	}
+}
+
+// #71: an instance's slot is its place among the ten that may serve at
+// once: production's address is slot 0's, the others follow.
+func TestAddrFollowsTheSlot(t *testing.T) {
+	if got := (Instance{Name: "bytestone", Purpose: Production}).Addr(); got != "localhost:8321" {
+		t.Errorf("production: %s", got)
+	}
+	if got := (Instance{Name: "h3", Purpose: Scale, Slot: 2}).Addr(); got != "localhost:8323" {
+		t.Errorf("slot 2: %s", got)
 	}
 }

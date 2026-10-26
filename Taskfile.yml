@@ -11,7 +11,7 @@ vars:
   # The archive the build and the service read: the laptop's mirror unless .env says otherwise.
   MIRROR: '{{.BYTESTONE_ARCHIVE | default (printf "%s/.local/share/bytestone/archive" .HOME)}}'
   # Where task serve listens.
-  ADDR: '{{.BYTESTONE_ADDR | default "localhost:8321"}}'
+  ADDR: '{{if .BYTESTONE_ADDR}}-addr {{.BYTESTONE_ADDR}}{{end}}'
   RSYNC: rsync -az --chmod=D755,F644 -e "ssh -p {{.NAS_PORT}} -o BatchMode=yes"
   # What the mirror leaves on the NAS.
   BULK: --exclude items/ --exclude renditions/
@@ -84,7 +84,7 @@ tasks:
   serve:
     desc: Run the archive service's API over the archive (BYTESTONE_ARCHIVE, BYTESTONE_ADDR from .env)
     cmds:
-      - go run ./cmd/life-weaver serve -archive {{.MIRROR}} -addr {{.ADDR}}
+      - go run ./cmd/life-weaver serve -archive {{.MIRROR}} {{.ADDR}}
   preview:
     desc: Serve site/ locally for preview
     cmds:

@@ -42,7 +42,7 @@ func serveAt(t *testing.T, root string) (*httptest.Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(New(instance.Instance{Name: "fixture", Purpose: instance.Scratch}, reg, items, "v9.9.9-test").Handler())
+	srv := httptest.NewServer(New(instance.Instance{Name: "fixture", Purpose: instance.Scratch, Slot: 1}, reg, items, "v9.9.9-test").Handler())
 	t.Cleanup(srv.Close)
 	return srv, root
 }
@@ -178,12 +178,13 @@ func TestVersionSaysWhichReleaseAndInstanceIsServing(t *testing.T) {
 		Instance struct {
 			Name    string `json:"name"`
 			Purpose string `json:"purpose"`
+			Slot    int    `json:"slot"`
 		} `json:"instance"`
 	}
 	if resp := get(t, srv, "/version", &got); resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
-	if got.Version != "v9.9.9-test" || got.Instance.Name != "fixture" || got.Instance.Purpose != "scratch" {
+	if got.Version != "v9.9.9-test" || got.Instance.Name != "fixture" || got.Instance.Purpose != "scratch" || got.Instance.Slot != 1 {
 		t.Errorf("version %+v", got)
 	}
 }

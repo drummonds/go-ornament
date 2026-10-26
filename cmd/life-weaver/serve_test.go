@@ -7,29 +7,38 @@ import (
 	"git.bytestone.uk/hum3/life-weaver/archive"
 )
 
-// #70: several instances run at once, production on the default address
-// and the others elsewhere. serve refuses to put a non-production
-// instance on the default address unless -addr names it explicitly, so
-// a scratch run cannot squat on production's port by accident.
-func TestOnlyProductionTakesTheDefaultAddressUnasked(t *testing.T) {
-	production := archive.Instance{Name: "bytestone", Purpose: archive.Production}
-	scale := archive.Instance{Name: "h3", Purpose: archive.Scale}
+// #71: several instances run at once, each on its slot's address. Before
+// listening, serve asks who is on that address already: no one, listen;
+// the same instance, refuse as already serving; another instance, refuse
+// naming the squatter; something that is not life-weaver, refuse as
+// taken.
+func TestServeRefusesAnAddressAlreadyServing(t *testing.T) {
+	h3 := archive.Instance{Name: "h3", Purpose: archive.Scale, Slot: 1}
+	geni := archive.Instance{Name: "geni", Purpose: archive.Scale, Slot: 2}
 	for _, c := range []struct {
-		in    archive.Instance
-		given bool
-		ok    bool
+		there     archive.Instance
+		answering bool
+		says      string // "" is no refusal
 	}{
-		{production, false, true},
-		{production, true, true},
-		{scale, false, false},
-		{scale, true, true},
+		{archive.Instance{}, false, ""},
+		{h3, true, "already serving"},
+		{geni, true, "geni"},
+		{archive.Instance{}, true, "taken"},
 	} {
-		err := listenOn(c.in, defaultAddr, c.given)
-		if (err == nil) != c.ok {
-			t.Errorf("%s (%s), -addr given %v: %v", c.in.Name, c.in.Purpose, c.given, err)
+		err := listenOn(h3, "localhost:8322", func(addr string) (archive.Instance, bool) {
+			if addr != "localhost:8322" {
+				t.Fatalf("asked %s", addr)
+			}
+			return c.there, c.answering
+		})
+		if c.says == "" {
+			if err != nil {
+				t.Errorf("%+v answering %v: %v, want to listen", c.there, c.answering, err)
+			}
+			continue
 		}
-		if err != nil && (!strings.Contains(err.Error(), "h3") || !strings.Contains(err.Error(), "-addr") || !strings.Contains(err.Error(), defaultAddr)) {
-			t.Errorf("the refusal should name the instance, -addr and the address: %v", err)
+		if err == nil || !strings.Contains(err.Error(), c.says) || !strings.Contains(err.Error(), "8322") {
+			t.Errorf("%+v answering %v: %v, want a refusal saying %q and naming the address", c.there, c.answering, err, c.says)
 		}
 	}
 }
