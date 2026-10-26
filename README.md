@@ -85,7 +85,7 @@ left off and reported by the build.
 | Album, Photo | Pictures we may publish, with credit |
 | Resource | A document about the person the site publishes |
 | Archive | The primary store: a directory per person ([docs/archive.md](docs/archive.md)) |
-| Archive instance | One archive tree, named by its `archive.yaml` (`name`, `purpose`); `build` and `serve` report which they are on |
+| Archive instance | One archive tree, named by its `archive.yaml` (`name`, `purpose`); `build` and `serve` report which they are on, and `serve` puts only production on the default address `localhost:8321` unless `-addr` names it, so several instances run at once |
 | Production | The one instance on the NAS, `purpose: production`; bulk writers refuse it |
 | Item | One archived thing with its own id, kept as a bag in its home person's directory |
 | Mirror | The laptop's copy of the archive's people tree without items and renditions, which the build reads |
@@ -142,7 +142,7 @@ and a receipt for either.
 | `POST /people/{id}/items` | Reserve the next item id, homed with the person: `201` and the receipt, `status: reserved` |
 | `PUT /items/{item}` | Deposit for a reserved id, the body a tar holding the bag under `bag/` and each master's renditions under `renditions/<recipe>/` (`display.jpg`, `thumb.jpg`, `tiny.jpg`, `recipe.yaml` naming the master's sha256; the back's under `back/`): `201` and the receipt, `status: held`, with `payload`, the bag's manifest; `200` when the same bag is held already (its renditions stay); `400` a bag not whole or naming another id, or a refusal `renditions` (`file` is what is missing or wrong, or the master with none); `404` an id not reserved; `409` a refusal, `duplicate` (a picture in the bag is held as part of `duplicate_of`, homed with `home`) or `conflict` (the id holds a bag with other checksums). The layout is in `docs/archive.md`, *Depositing an item* |
 | `GET /items/{item}` | The receipt: `reserved`, or `held` with the manifest; `404` if there is none |
-| `GET /version` | `{"version": "v0.6.0"}`: the life-weaver release serving; `(devel)` for a local build |
+| `GET /version` | `{"version": "v0.14.0", "instance": {"name": "bytestone", "purpose": "production"}}`: the life-weaver release serving (`(devel)` for a local build) and the archive instance it serves, so a client can tell production from a scratch or scale instance |
 
 A receipt is `{"item", "home", "status", "payload": {"data/front.tif": "<sha256>", …}}`.
 The scanner closes a batch once every photo's receipt says `held`.

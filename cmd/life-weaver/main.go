@@ -88,14 +88,23 @@ func build(args []string) error {
 	return nil
 }
 
+// defaultAddr is where the service listens unless -addr says otherwise:
+// production's address, which the clients default to.
+const defaultAddr = "localhost:8321"
+
 // serve runs the archive service's API over the archive at -archive.
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it)")
-	addr := fs.String("addr", "localhost:8321", "address to listen on")
+	addr := fs.String("addr", defaultAddr, "address to listen on; a non-production instance must be given one")
 	_ = fs.Parse(args) // ExitOnError
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "addr" })
 	in, reg, err := open(*dir)
 	if err != nil {
+		return err
+	}
+	if err := listenOn(in, *addr, given); err != nil {
 		return err
 	}
 	items, err := item.Open(*dir)
@@ -103,7 +112,18 @@ func serve(args []string) error {
 		return err
 	}
 	fmt.Printf("life-weaver %s: archive %s, %d people from %s on http://%s/people\n", version(), in, len(reg.People), *dir, *addr)
-	return http.ListenAndServe(*addr, service.New(reg, items, version()).Handler())
+	return http.ListenAndServe(*addr, service.New(in, reg, items, version()).Handler())
+}
+
+// listenOn is the rule that keeps a scratch or scale instance off
+// production's address by accident: the default address is production's
+// unless -addr named it, so several instances run at once, each where
+// its operator put it.
+func listenOn(in archive.Instance, addr string, given bool) error {
+	if given || in.Purpose == archive.Production {
+		return nil
+	}
+	return fmt.Errorf("%s is a %s instance, not production: give it its own -addr (%s is production's)", in.Name, in.Purpose, addr)
 }
 
 // release is set by goreleaser (-X main.release=v…) on a binary release.

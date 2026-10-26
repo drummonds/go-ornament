@@ -2,6 +2,7 @@ package archive
 
 import (
 	"encoding/json"
+	instance "git.bytestone.uk/hum3/life-weaver/archive"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -41,7 +42,7 @@ func serveAt(t *testing.T, root string) (*httptest.Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(New(reg, items, "v9.9.9-test").Handler())
+	srv := httptest.NewServer(New(instance.Instance{Name: "fixture", Purpose: instance.Scratch}, reg, items, "v9.9.9-test").Handler())
 	t.Cleanup(srv.Close)
 	return srv, root
 }
@@ -167,15 +168,22 @@ func TestOnlyGET(t *testing.T) {
 	}
 }
 
-func TestVersionSaysWhichReleaseIsServing(t *testing.T) {
+// #70: /version says which release is serving and which archive
+// instance it serves, so a client can tell production from a scratch
+// or scale instance.
+func TestVersionSaysWhichReleaseAndInstanceIsServing(t *testing.T) {
 	srv := serve(t)
 	var got struct {
-		Version string `json:"version"`
+		Version  string `json:"version"`
+		Instance struct {
+			Name    string `json:"name"`
+			Purpose string `json:"purpose"`
+		} `json:"instance"`
 	}
 	if resp := get(t, srv, "/version", &got); resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
-	if got.Version != "v9.9.9-test" {
-		t.Errorf("version %q", got.Version)
+	if got.Version != "v9.9.9-test" || got.Instance.Name != "fixture" || got.Instance.Purpose != "scratch" {
+		t.Errorf("version %+v", got)
 	}
 }
