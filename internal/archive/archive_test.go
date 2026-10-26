@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
-	"git.bytestone.uk/hum3/life-weaver/internal/person"
+	"git.bytestone.uk/hum3/life-weaver/person"
 )
 
 func serve(t *testing.T) *httptest.Server {

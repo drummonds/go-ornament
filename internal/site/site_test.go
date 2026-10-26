@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/person"
+	"git.bytestone.uk/hum3/life-weaver/person"
 )
 
 func build(t *testing.T) string {

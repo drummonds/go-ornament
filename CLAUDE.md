@@ -9,7 +9,7 @@ Read the global instructions first; this file adds only what is repo-specific.
   `~/.local/share/bytestone/archive`. `site/` is derived
   and gitignored. README has the record format and the vocabulary — use
   those names in code, tests and docs.
-- IDs are `internal/pid`: Crockford base32, lower case. Never introduce
+- IDs are `pid` (a public package, as is `person`: bytestone-loader imports both): Crockford base32, lower case. Never introduce
   another encoding or a case-sensitive one; URLs use the id and the
   archive uses `pid.Dir` of it, nothing else.
 - Victoria Drummond's documents and photographs are the lecture repo's

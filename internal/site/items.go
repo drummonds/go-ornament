@@ -17,7 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
-	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"git.bytestone.uk/hum3/life-weaver/pid"
 )
 
 // itemView is one held item: on the person page its front's thumbnail,
