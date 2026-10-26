@@ -23,8 +23,9 @@ life-weaver id 20000000000   # jm1fj00
 life-weaver id jm1fj00       # 20000000000
 ```
 
-`pid` is a public package, as is `person` (the record and the register):
-bytestone-loader imports both to write records into a sandbox archive.
+`pid` is a public package, as are `person` (the record and the register)
+and `archive` (the instance an archive tree says it is, below):
+bytestone-loader imports them to write records into a sandbox archive.
 
 ## Records
 
@@ -83,7 +84,9 @@ left off and reported by the build.
 | Event | A dated, placed moment: birth, death, burial, marriage |
 | Album, Photo | Pictures we may publish, with credit |
 | Resource | A document about the person the site publishes |
-| Archive | The primary store on the NAS: a directory per person ([docs/archive.md](docs/archive.md)) |
+| Archive | The primary store: a directory per person ([docs/archive.md](docs/archive.md)) |
+| Archive instance | One archive tree, named by its `archive.yaml` (`name`, `purpose`); `build` and `serve` report which they are on |
+| Production | The one instance on the NAS, `purpose: production`; bulk writers refuse it |
 | Item | One archived thing with its own id, kept as a bag in its home person's directory |
 | Mirror | The laptop's copy of the archive's people tree without items and renditions, which the build reads |
 | Site | The static output: `/` index, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
@@ -91,7 +94,7 @@ left off and reported by the build.
 ## Usage
 
 ```sh
-task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): the people tree, less items and renditions
+task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): archive.yaml and the people tree, less items and renditions
 task person:pull ID=0  # one person entire, items included
 task build             # mirror → site/
 task archive:push      # mirror → NAS (adds and updates; never deletes on the NAS)
@@ -107,6 +110,20 @@ Edit a record in the mirror, then `task archive:push` or `person:push`.
 `.env` (gitignored; `.env.example`) may set `BYTESTONE_ARCHIVE`, the
 archive the build and the service read, and `BYTESTONE_ADDR`, where the
 service listens; the defaults are the mirror and `localhost:8321`.
+
+Every archive instance names itself in `archive.yaml` at its root, and
+`build` and `serve` refuse a tree without one:
+
+```yaml
+name: bytestone
+purpose: production   # or scratch, or scale
+```
+
+The mirror is production's copy and carries production's file, so it is
+production for this purpose. Anything that writes in bulk (a synthetic
+generator, a mass import) calls `archive.Load(root)` and then
+`Instance.Bulk()`, which refuses `production`; a scratch or scale
+instance is any other tree with its own file.
 
 ## The archive service
 

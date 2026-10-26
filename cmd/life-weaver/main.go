@@ -17,7 +17,8 @@ import (
 	"runtime/debug"
 	"strconv"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/archive"
+	"git.bytestone.uk/hum3/life-weaver/archive"
+	service "git.bytestone.uk/hum3/life-weaver/internal/archive"
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
 	"git.bytestone.uk/hum3/life-weaver/internal/site"
 	"git.bytestone.uk/hum3/life-weaver/person"
@@ -58,15 +59,28 @@ func defaultArchive() string {
 	return filepath.Join(home, ".local/share/bytestone/archive")
 }
 
+// open loads the archive instance at dir and its register: the instance
+// first, so a tree that does not say which it is (archive.Load) is
+// refused before anything is read or written.
+func open(dir string) (archive.Instance, *person.Register, error) {
+	in, err := archive.Load(dir)
+	if err != nil {
+		return in, nil, err
+	}
+	reg, err := person.Load(filepath.Join(dir, "people"))
+	return in, reg, err
+}
+
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	archive := fs.String("archive", defaultArchive(), "the archive (or a mirror of it): people/<dir>/person.yaml and the files the records name")
+	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it): archive.yaml, people/<dir>/person.yaml and the files the records name")
 	out := fs.String("out", "site", "output directory")
 	_ = fs.Parse(args) // ExitOnError
-	reg, err := person.Load(filepath.Join(*archive, "people"))
+	in, reg, err := open(*dir)
 	if err != nil {
 		return err
 	}
+	fmt.Printf("archive %s: %d people\n", in, len(reg.People))
 	if err := site.Build(reg, *out, os.Stderr); err != nil {
 		return err
 	}
@@ -80,7 +94,7 @@ func serve(args []string) error {
 	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it)")
 	addr := fs.String("addr", "localhost:8321", "address to listen on")
 	_ = fs.Parse(args) // ExitOnError
-	reg, err := person.Load(filepath.Join(*dir, "people"))
+	in, reg, err := open(*dir)
 	if err != nil {
 		return err
 	}
@@ -88,8 +102,8 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("life-weaver %s: %d people from %s on http://%s/people\n", version(), len(reg.People), *dir, *addr)
-	return http.ListenAndServe(*addr, archive.New(reg, items, version()).Handler())
+	fmt.Printf("life-weaver %s: archive %s, %d people from %s on http://%s/people\n", version(), in, len(reg.People), *dir, *addr)
+	return http.ListenAndServe(*addr, service.New(reg, items, version()).Handler())
 }
 
 // release is set by goreleaser (-X main.release=v…) on a binary release.
