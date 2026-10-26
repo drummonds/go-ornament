@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"git.bytestone.uk/hum3/life-weaver/pid"
 )
 
 // Register is every record in a directory, with the ties between them checked.

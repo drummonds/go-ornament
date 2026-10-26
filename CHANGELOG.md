@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-10-26
+
+ - `pid` and `person` are public packages (were `internal/`): bytestone-loader imports the id and the record rather than carrying copies. A marshalled `Person` carries only the fields that are set (`omitempty`)
+
+### Changed
+
+- `pid` and `person` are public packages (were `internal/`): bytestone-loader imports the id and the record rather than carrying copies. A marshalled `Person` carries only the fields that are set (`omitempty`) (#61)
+
 ## [0.10.0] - 2026-10-25
 
  - The item page lists each side's copies under its picture: the master from the bag (format, pixel size, `master_ppi` from `photo.yaml`, file size) as a download, and the display, thumbnail and tiny renditions with theirs, each a link (#58); The masters are published: the build copies each side's master, the payload file its `recipe.yaml` names, beside the item page under its own name (`items/<item>/front.tif`), and the tiny rendition with it; `recipe.yaml` stays the archive's (#58)

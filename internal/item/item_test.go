@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.bytestone.uk/hum3/life-weaver/internal/pid"
+	"git.bytestone.uk/hum3/life-weaver/pid"
 )
 
 // root is an empty archive: a people tree with no items.
