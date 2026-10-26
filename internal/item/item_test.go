@@ -481,3 +481,36 @@ func TestTheSameBagAgainKeepsTheRenditionsInPlace(t *testing.T) {
 		t.Errorf("display.jpg replaced: %q", got)
 	}
 }
+
+// Homed is the receipts of every item homed with a person, held and
+// reserved alike, in item-id order; nothing for a person with none.
+func TestHomedListsAPersonsItemsInIDOrder(t *testing.T) {
+	root := t.TempDir()
+	it, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []pid.ID{}
+	for _, home := range []pid.ID{1, 2, 1, 1} { // items 0..3: 0, 2, 3 are person 1's
+		id, err := it.Reserve(home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	got := it.Homed(1)
+	if len(got) != 3 || got[0].Item != ids[0] || got[1].Item != ids[2] || got[2].Item != ids[3] {
+		t.Errorf("person 1: %+v", got)
+	}
+	for _, r := range got {
+		if r.Home != 1 || r.Status != Reserved {
+			t.Errorf("receipt %+v", r)
+		}
+	}
+	if got := it.Homed(2); len(got) != 1 || got[0].Item != ids[1] {
+		t.Errorf("person 2: %+v", got)
+	}
+	if got := it.Homed(3); len(got) != 0 {
+		t.Errorf("person 3: %+v", got)
+	}
+}

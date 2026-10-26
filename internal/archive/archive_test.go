@@ -27,6 +27,12 @@ func serveWritable(t *testing.T) (*httptest.Server, string) {
 	if err := os.CopyFS(root, os.DirFS("testdata")); err != nil {
 		t.Fatal(err)
 	}
+	return serveAt(t, root)
+}
+
+// serveAt serves the archive at root.
+func serveAt(t *testing.T, root string) (*httptest.Server, string) {
+	t.Helper()
 	reg, err := person.Load(filepath.Join(root, "people"))
 	if err != nil {
 		t.Fatal(err)

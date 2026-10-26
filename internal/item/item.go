@@ -202,6 +202,21 @@ func (it *Items) Get(id pid.ID) (Receipt, bool) {
 	return e.receipt(id), true
 }
 
+// Homed is the receipt of every item homed with home, held and reserved
+// alike, in item-id order; none for a person with no items.
+func (it *Items) Homed(home pid.ID) []Receipt {
+	it.mu.Lock()
+	defer it.mu.Unlock()
+	var rs []Receipt
+	for id, e := range it.items {
+		if e.home == home {
+			rs = append(rs, e.receipt(id))
+		}
+	}
+	sort.Slice(rs, func(i, j int) bool { return rs[i].Item < rs[j].Item })
+	return rs
+}
+
 func (e *entry) receipt(id pid.ID) Receipt {
 	return Receipt{Item: id, Home: e.home, Status: e.status, Payload: e.payload}
 }
