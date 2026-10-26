@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-10-26
+
+ - archive.yaml at the root of every archive instance names it (`name`) and says what it is for (`purpose`: `production`, `scratch` or `scale`); the public package `archive` reads it (`archive.Load`) and `Instance.Bulk()` is the refusal a bulk writer calls before touching production. `build` and `serve` load it first, report the instance on starting and refuse a tree without the file; `task archive:pull`, `push` and `diff` carry it with the people tree; production and the mirror have theirs
+
+### Added
+
+- archive.yaml at the root of every archive instance names it (`name`) and says what it is for (`purpose`: `production`, `scratch` or `scale`); the public package `archive` reads it (`archive.Load`) and `Instance.Bulk()` is the refusal a bulk writer calls before touching production. `build` and `serve` load it first, report the instance on starting and refuse a tree without the file; `task archive:pull`, `push` and `diff` carry it with the people tree; production and the mirror have theirs (#36)
+
 ## [0.11.0] - 2026-10-26
 
  - `pid` and `person` are public packages (were `internal/`): bytestone-loader imports the id and the record rather than carrying copies. A marshalled `Person` carries only the fields that are set (`omitempty`)

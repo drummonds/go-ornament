@@ -42,18 +42,21 @@ tasks:
       - task: test
 
   archive:pull:
-    desc: Mirror the archive's people tree from the NAS (records and files, not items or renditions), the NAS winning
+    desc: Mirror the archive from the NAS (archive.yaml, records and files; not items or renditions), the NAS winning
     cmds:
       - mkdir -p {{.MIRROR}}/people
+      - '{{.RSYNC}} {{.NAS}}:{{.ARCHIVE}}/archive.yaml {{.MIRROR}}/archive.yaml'
       - '{{.RSYNC}} --delete {{.BULK}} {{.NAS}}:{{.ARCHIVE}}/people/ {{.MIRROR}}/people/'
   archive:push:
-    desc: Send the mirror's people tree to the NAS (adds and updates; never deletes there)
+    desc: Send the mirror's archive.yaml and people tree to the NAS (adds and updates; never deletes there)
     cmds:
       - 'ssh -p {{.NAS_PORT}} {{.NAS}} mkdir -p {{.ARCHIVE}}/people'
+      - '{{.RSYNC}} {{.MIRROR}}/archive.yaml {{.NAS}}:{{.ARCHIVE}}/archive.yaml'
       - '{{.RSYNC}} {{.BULK}} {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
   archive:diff:
     desc: What archive:push would send
     cmds:
+      - '{{.RSYNC}} -n -i {{.MIRROR}}/archive.yaml {{.NAS}}:{{.ARCHIVE}}/archive.yaml'
       - '{{.RSYNC}} -n -i {{.BULK}} {{.MIRROR}}/people/ {{.NAS}}:{{.ARCHIVE}}/people/'
   person:pull:
     desc: 'Mirror one person entire, items and renditions included: task person:pull ID=0'
