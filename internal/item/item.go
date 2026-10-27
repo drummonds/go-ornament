@@ -37,11 +37,25 @@ const (
 	Held Status = "held"
 )
 
+// Kind is what a held item is, read off its bag: a photo, a print
+// scanned here with photo.yaml beside it, or a page, a file received from
+// elsewhere kept unaltered with page.yaml beside it (#72).
+type Kind string
+
+const (
+	// Photo: any bag that is not a page; the record beside it is photo.yaml.
+	Photo Kind = "photo"
+	// Page: a bag holding data/page.yaml.
+	Page Kind = "page"
+)
+
 // Receipt is the archive's answer about one item id.
 type Receipt struct {
 	Item   pid.ID `json:"item"`
 	Home   pid.ID `json:"home"`
 	Status Status `json:"status"`
+	// Kind is what the held bag is; absent while the id is only reserved.
+	Kind Kind `json:"kind,omitempty"`
 	// Payload is the held bag's manifest: path within the bag → sha256.
 	Payload map[string]string `json:"payload,omitempty"`
 }
@@ -83,6 +97,7 @@ func (e *DuplicateError) Error() string {
 type entry struct {
 	home    pid.ID
 	status  Status
+	kind    Kind
 	payload map[string]string
 }
 
@@ -157,7 +172,7 @@ func (it *Items) index(home pid.ID, dir string) error {
 			if err != nil {
 				return fmt.Errorf("item %s: %w", id, err)
 			}
-			e.status, e.payload = Held, payload
+			e.status, e.kind, e.payload = Held, kindOf(payload), payload
 			it.remember(id, payload)
 		}
 		it.items[id] = e
@@ -218,7 +233,7 @@ func (it *Items) Homed(home pid.ID) []Receipt {
 }
 
 func (e *entry) receipt(id pid.ID) Receipt {
-	return Receipt{Item: id, Home: e.home, Status: e.status, Payload: e.payload}
+	return Receipt{Item: id, Home: e.home, Status: e.status, Kind: e.kind, Payload: e.payload}
 }
 
 // Deposit takes the deposit for a reserved id: a tar holding the bag
@@ -269,10 +284,25 @@ func (it *Items) Deposit(id pid.ID, deposit io.Reader) (Receipt, error) {
 	if err := it.place(staging, final, it.renditions(e.home, id), recipe); err != nil {
 		return Receipt{}, err
 	}
-	e.status, e.payload = Held, payload
+	e.status, e.kind, e.payload = Held, kindOf(payload), payload
 	it.remember(id, payload)
 	return e.receipt(id), nil
 }
+
+// kindOf is the kind a payload makes the item: a page when it holds
+// page.yaml, a photo otherwise.
+func kindOf(payload map[string]string) Kind {
+	if _, ok := payload[pageRecord]; ok {
+		return Page
+	}
+	return Photo
+}
+
+// The records a bag may hold beside its pictures, one or the other.
+const (
+	photoRecord = "data/photo.yaml"
+	pageRecord  = "data/page.yaml"
+)
 
 // place moves the verified deposit at staging into the archive: the
 // renditions first, since they are derived and harmless if a crash
@@ -553,6 +583,11 @@ func Manifest(bagDir string) (map[string]string, error) {
 	for file := range m {
 		if !strings.HasPrefix(file, "data/") {
 			return nil, &BagError{"manifest lists " + file + " outside data/"}
+		}
+	}
+	if _, photo := m[photoRecord]; photo {
+		if _, page := m[pageRecord]; page {
+			return nil, &BagError{"both photo.yaml and page.yaml: a photo or a page, not both"}
 		}
 	}
 	return m, nil

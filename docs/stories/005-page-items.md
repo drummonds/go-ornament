@@ -79,7 +79,7 @@ holds and checks bags, the depositor owns the records.
 
 ## Done when
 
-- [ ] tests express the acceptance tables and pass
-- [ ] README and docs/archive.md updated
-- [ ] changelog fragment
+- [x] tests express the acceptance tables and pass
+- [x] README and docs/archive.md updated
+- [x] changelog fragment
 - [ ] issue closed with a link to the release

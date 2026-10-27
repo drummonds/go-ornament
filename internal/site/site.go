@@ -129,8 +129,10 @@ func buildPerson(reg *person.Register, p *person.Person, dir string, log io.Writ
 	if err != nil {
 		return err
 	}
-	page.Items = items
 	for _, it := range items {
+		if it.SupersededBy == nil {
+			page.Items = append(page.Items, it)
+		}
 		if err := render(filepath.Join(dir, "items", it.ID.String(), "index.html"), "item.html", itemPage{P: p, Item: it}); err != nil {
 			return fmt.Errorf("item %s: %w", it.ID, err)
 		}

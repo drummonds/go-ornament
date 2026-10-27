@@ -14,21 +14,32 @@
 <h1>{{.Item.Caption}}</h1>
 {{with .Item.Record.Credit}}<p class="lifespan">{{.}}</p>{{end}}
 <div class="sides">
-<figure><img src="{{.Item.Front.Display}}" alt="{{.Item.Caption}}"><figcaption>Front</figcaption>
+{{if .Item.IsPage}}<figure><img src="{{.Item.Front.Display}}" alt="{{.Item.Caption}}"><figcaption>Page</figcaption>
+{{template "copies" .Item.Front.Copies}}</figure>
+{{else}}<figure><img src="{{.Item.Front.Display}}" alt="{{.Item.Caption}}"><figcaption>Front</figcaption>
 {{template "copies" .Item.Front.Copies}}</figure>
 {{if .Item.HasBack}}<figure><img src="{{.Item.Back.Display}}" alt="The back of the print"><figcaption>Back</figcaption>
-{{template "copies" .Item.Back.Copies}}</figure>{{end}}
+{{template "copies" .Item.Back.Copies}}</figure>{{end}}{{end}}
 </div>
 <section class="record">
 <h2>What is known</h2>
 <table>
 <tbody>
-{{with .Item.Record.Description}}<tr><th>Description</th><td>{{.}}</td></tr>
+{{if .Item.IsPage}}{{with .Item.Page.Sender}}<tr><th>Sent by</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.Page.Received}}<tr><th>Received</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.Page.Device}}<tr><th>Device</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.Page.AsSent}}<tr><th>As sent</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.Cuts}}<tr><th>Photos cut from it</th><td>{{range $i, $r := .}}{{if $i}}, {{end}}{{template "ref" $r}}{{end}}</td></tr>
+{{end}}{{with .Item.Page.Batch}}<tr><th>Received in batch</th><td><code>{{.}}</code></td></tr>
+{{end}}{{else}}{{with .Item.Record.Description}}<tr><th>Description</th><td>{{.}}</td></tr>
 {{end}}{{range .Item.Record.Claims}}<tr><th>{{.Label}}</th><td>{{.Said}}{{with .From}} <small class="kind">{{.}}</small>{{end}}</td></tr>
 {{end}}{{with .Item.Record.Provenance}}<tr><th>Provenance</th><td>{{.}}</td></tr>
 {{end}}{{with .Item.Record.Credit}}<tr><th>Credit</th><td>{{.}}</td></tr>
+{{end}}{{with .Item.CutFrom}}<tr><th>Cut from</th><td>page {{template "ref" .}}{{with .Where}}, {{.}}{{end}}</td></tr>
+{{end}}{{with .Item.Supersedes}}<tr><th>Supersedes</th><td>{{template "ref" .}}</td></tr>
+{{end}}{{with .Item.SupersededBy}}<tr><th>Superseded by</th><td>{{template "ref" .}}</td></tr>
 {{end}}{{with .Item.Record.Batch}}<tr><th>Scanned in batch</th><td><code>{{.}}</code></td></tr>
-{{end}}</tbody>
+{{end}}{{end}}</tbody>
 </table>
 </section>
 </article>
@@ -42,3 +53,4 @@
 {{range .}}<tr><th>{{.Name}}</th><td><a href="{{.Href}}"{{if eq .Name "Master"}} download{{end}}>{{.Format}}</a></td><td>{{.Pixels}}</td><td>{{.Resolution}}</td><td>{{.FileSize}}</td></tr>
 {{end}}</tbody>
 </table>{{end}}
+{{define "ref"}}{{if .Href}}<a href="{{.Href}}">{{.ID}}</a>{{else}}<code>{{.ID}}</code>{{end}}{{end}}

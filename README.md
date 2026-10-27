@@ -73,6 +73,16 @@ pixel size, the record's `master_ppi`, file size) as a download, and the
 display, thumbnail and tiny renditions. An item with no renditions is
 left off and reported by the build.
 
+A page (a file received from elsewhere, holding one or more prints)
+comes after the photos in the gallery: it is evidence, not a picture to
+browse. Its page shows the file as sent and what its `page.yaml` says
+(sender, received, device, format and ppi, the photos cut from it, each
+linked); a photo cut from a page says which and where
+(`front.cut_from`, `front.bounds`). A later scan of the print a copy was
+made from names the copy (`supersedes`): the gallery shows the scan and
+not the copy, whose page stays and says what superseded it. These links
+are to items the same person holds; another's is shown as a bare id.
+
 ## Vocabulary
 
 | Term | Meaning |
@@ -89,6 +99,10 @@ left off and reported by the build.
 | Slot | An instance's place among the ten that may serve at once, 0 to 9, and so its address: `serve` listens on `localhost:8321+slot`. Production is slot 0, so its clients default to `localhost:8321`; a scratch or scale instance names its own |
 | Production | The one instance on the NAS, `purpose: production`; bulk writers refuse it |
 | Item | One archived thing with its own id, kept as a bag in its home person's directory |
+| Kind | What an item is: a *photo*, a print scanned here with `photo.yaml` beside it, or a *page*, with `page.yaml`. Read off the bag; the receipt names it |
+| Page | A file received from elsewhere (a copy emailed, a phone photograph of prints), kept unaltered as an item of its own; the prints on it are photos cut from it, as from a bed scan |
+| Cut from | A photo's tie to the page it was cut from and where on it the print lay; the page lists its photos |
+| Supersedes | A later scan's tie to the copy of the same print it replaces; the site shows the scan in the copy's place and the copy stays |
 | Mirror | The laptop's copy of the archive's people tree without items and renditions, which the build reads |
 | Site | The static output: `/` index, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
 
@@ -153,7 +167,10 @@ and a receipt for either.
 | `GET /items/{item}` | The receipt: `reserved`, or `held` with the manifest; `404` if there is none |
 | `GET /version` | `{"version": "v0.14.0", "instance": {"name": "bytestone", "purpose": "production", "slot": 0}}`: the life-weaver release serving (`(devel)` for a local build) and the archive instance it serves, so a client can tell production from a scratch or scale instance |
 
-A receipt is `{"item", "home", "status", "payload": {"data/front.tif": "<sha256>", …}}`.
+A receipt is `{"item", "home", "status", "kind", "payload": {"data/front.tif": "<sha256>", …}}`;
+`kind` is `photo` or `page`, read off the held bag (`data/page.yaml`
+makes a page), and absent while the id is only reserved. A bag holding
+both records is refused.
 The scanner closes a batch once every photo's receipt says `held`.
 
 ## Links
