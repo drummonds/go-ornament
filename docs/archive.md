@@ -10,7 +10,7 @@ builder. Proposed 2026-10-24; stage 1 is life-weaver#22.
 | Term | Meaning |
 |---|---|
 | Archive | The primary store: one directory tree laid out as below |
-| Archive instance | One such tree, named by `archive.yaml` at its root (`name`, `purpose`: `production`, `scratch` or `scale`); the `archive` package reads it, `build` and `serve` report it |
+| Archive instance | One such tree, named by `archive.yaml` at its root (`name`, `purpose`: `production`, `scratch` or `scale`, `slot`: 0 for production, 1 to 9 for the others, which puts the service on `localhost:8321+slot`); the `archive` package reads it, `build` and `serve` report it |
 | Production | The one instance on the NAS. A bulk writer (a synthetic generator, a mass import) asks the instance first and refuses production |
 | Register | The person records, `people/<dir>/person.yaml` (README) |
 | Person directory | Everything of one person under `people/<dir>/`, found from the id; the unit of work, sync, publish and audit |

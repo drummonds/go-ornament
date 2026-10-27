@@ -13,21 +13,24 @@ import (
 	"strconv"
 	"strings"
 
+	instance "git.bytestone.uk/hum3/life-weaver/archive"
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
 	"git.bytestone.uk/hum3/life-weaver/person"
 	"git.bytestone.uk/hum3/life-weaver/pid"
 )
 
-// Service serves one loaded register and the archive's items.
+// Service serves one archive instance: its loaded register and its items.
 type Service struct {
+	in      instance.Instance
 	reg     *person.Register
 	items   *item.Items
 	version string
 }
 
-// New serves reg and items as the life-weaver release version.
-func New(reg *person.Register, items *item.Items, version string) *Service {
-	return &Service{reg: reg, items: items, version: version}
+// New serves the instance in, its register reg and its items, as the
+// life-weaver release version.
+func New(in instance.Instance, reg *person.Register, items *item.Items, version string) *Service {
+	return &Service{in: in, reg: reg, items: items, version: version}
 }
 
 // Entry is a person as the register lists them: enough to pick one by.
@@ -83,8 +86,10 @@ type Refusal struct {
 	File        string `json:"file,omitempty"`
 }
 
+// serving says which release is serving and which instance it serves,
+// so a client can tell production from a scratch or scale instance.
 func (s *Service) serving(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, map[string]string{"version": s.version})
+	writeJSON(w, map[string]any{"version": s.version, "instance": map[string]any{"name": s.in.Name, "purpose": string(s.in.Purpose), "slot": s.in.Slot}})
 }
 
 // homed answers one page of the person's items.
