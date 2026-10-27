@@ -31,7 +31,22 @@ const (
 type Instance struct {
 	Name    string  `yaml:"name"`
 	Purpose Purpose `yaml:"purpose"`
+	// Slot is the instance's place among the Slots that may serve at
+	// once, and so its address: production is slot 0, said or not; a
+	// scratch or scale instance says its own, 1 to Slots-1.
+	Slot int `yaml:"slot"`
 }
+
+// BasePort is slot 0's port, production's, which the archive's clients
+// default to; slot n serves on BasePort+n. Slots is how many there are.
+const (
+	BasePort = 8321
+	Slots    = 10
+)
+
+// Addr is where the instance serves unless told otherwise: localhost, at
+// its slot's port.
+func (in Instance) Addr() string { return fmt.Sprintf("localhost:%d", BasePort+in.Slot) }
 
 // ErrProduction is Bulk's refusal.
 var ErrProduction = errors.New("a production archive refuses bulk writes")
@@ -60,6 +75,14 @@ func Load(root string) (Instance, error) {
 		return Instance{}, fmt.Errorf("%s: no purpose (%s, %s or %s)", path, Production, Scratch, Scale)
 	default:
 		return Instance{}, fmt.Errorf("%s: purpose %q is not %s, %s or %s", path, in.Purpose, Production, Scratch, Scale)
+	}
+	switch {
+	case in.Purpose == Production && in.Slot != 0:
+		return Instance{}, fmt.Errorf("%s: production is slot 0, not %d", path, in.Slot)
+	case in.Purpose != Production && in.Slot == 0:
+		return Instance{}, fmt.Errorf("%s: a %s instance needs a slot of its own, 1 to %d (slot 0 is production's)", path, in.Purpose, Slots-1)
+	case in.Slot < 0 || in.Slot >= Slots:
+		return Instance{}, fmt.Errorf("%s: slot %d is not 0 to %d", path, in.Slot, Slots-1)
 	}
 	return in, nil
 }

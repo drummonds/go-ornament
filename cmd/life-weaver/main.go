@@ -2,13 +2,14 @@
 // the register of person records and the files they name.
 //
 //	life-weaver build [-archive DIR] [-out site]
-//	life-weaver serve [-archive DIR] [-addr localhost:8321]   the archive service's API: the register, deposits
+//	life-weaver serve [-archive DIR] [-addr HOST:PORT]        the archive service's API: the register, deposits; on localhost:8321+slot by default
 //	life-weaver id 20000000000     print the URL form of a number
 //	life-weaver id jm1fj00         print the number behind a URL form
 //	life-weaver dir jm1fj00        print the person's directory under people/
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
+	"time"
 
 	"git.bytestone.uk/hum3/life-weaver/archive"
 	service "git.bytestone.uk/hum3/life-weaver/internal/archive"
@@ -88,22 +90,70 @@ func build(args []string) error {
 	return nil
 }
 
-// serve runs the archive service's API over the archive at -archive.
+// serve runs the archive service's API over the archive at -archive, on
+// its slot's address unless -addr says otherwise.
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it)")
-	addr := fs.String("addr", "localhost:8321", "address to listen on")
+	addr := fs.String("addr", "", "address to listen on; by default localhost at the instance's slot: 8321 for production, 8321+slot otherwise")
 	_ = fs.Parse(args) // ExitOnError
 	in, reg, err := open(*dir)
 	if err != nil {
+		return err
+	}
+	if *addr == "" {
+		*addr = in.Addr()
+	}
+	if err := listenOn(in, *addr, whoIsAt); err != nil {
 		return err
 	}
 	items, err := item.Open(*dir)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("life-weaver %s: archive %s, %d people from %s on http://%s/people\n", version(), in, len(reg.People), *dir, *addr)
-	return http.ListenAndServe(*addr, service.New(reg, items, version()).Handler())
+	fmt.Printf("life-weaver %s: archive %s, slot %d, %d people from %s on http://%s/people\n", version(), in, in.Slot, len(reg.People), *dir, *addr)
+	return http.ListenAndServe(*addr, service.New(in, reg, items, version()).Handler())
+}
+
+// listenOn is the rule that lets several instances serve at once without
+// one taking another's address: who is at addr already decides. No one,
+// listen; this instance, it is already serving; another instance, that
+// one has the address; anything else, the address is taken.
+func listenOn(in archive.Instance, addr string, whoIsAt func(addr string) (archive.Instance, bool)) error {
+	there, answering := whoIsAt(addr)
+	switch {
+	case !answering:
+		return nil
+	case there.Name == in.Name:
+		return fmt.Errorf("%s is already serving on %s", in.Name, addr)
+	case there.Name != "":
+		return fmt.Errorf("%s has %s: it is %s, slot %d", there.Name, addr, there, there.Slot)
+	default:
+		return fmt.Errorf("%s is taken by something other than life-weaver", addr)
+	}
+}
+
+// whoIsAt asks the archive service at addr which instance it is: the
+// instance and true when one answers, false when nothing does, and an
+// unnamed instance and true when something that is not life-weaver does.
+func whoIsAt(addr string) (archive.Instance, bool) {
+	client := &http.Client{Timeout: time.Second}
+	resp, err := client.Get("http://" + addr + "/version")
+	if err != nil {
+		return archive.Instance{}, false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var v struct {
+		Instance struct {
+			Name    string          `json:"name"`
+			Purpose archive.Purpose `json:"purpose"`
+			Slot    int             `json:"slot"`
+		} `json:"instance"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&v) != nil {
+		return archive.Instance{}, true
+	}
+	return archive.Instance{Name: v.Instance.Name, Purpose: v.Instance.Purpose, Slot: v.Instance.Slot}, true
 }
 
 // release is set by goreleaser (-X main.release=v…) on a binary release.

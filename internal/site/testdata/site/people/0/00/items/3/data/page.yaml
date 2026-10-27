@@ -1,0 +1,10 @@
+id: "3"
+home: "0"
+batch: 20261027-1
+import: 1
+sender: Geraldine Example
+received: 2026-10-27
+device: office copier
+format: JPEG
+ppi: 300
+photos: ["4"]

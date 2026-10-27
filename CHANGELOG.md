@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-10-27
+
+ - `GET /version` names the archive instance serving (`instance.name`, `instance.purpose`, `instance.slot`) beside the release, so a client can tell production from a scratch or scale instance (bytestone-scan#99); Instance slots: `archive.yaml` names a `slot` 0–9 (production is 0, said or not; a scratch or scale instance names its own), and `serve` listens on `localhost:8321+slot` unless `-addr` says otherwise, first asking who is on that address: nothing, it listens; the same instance, it says so and stops; another instance or anything else, it refuses naming what has the address. Several instances serve at once, and a scratch run cannot take production's address by accident (bytestone-scan#101); Page items: a file received from elsewhere (a copy emailed, a phone photograph of prints) is an item of its own with `page.yaml` beside it, and the receipt names every held item's `kind`, `photo` or `page`, read off the bag; a bag holding both records is refused. The site shows a page's file as sent and its record with the photos cut from it linked, a photo's `front.cut_from` page and where on it the print lay, lists pages after photos in the gallery, and follows `supersedes`: a later scan of the print a copy was made from takes the copy's place while the copy's page stays (bytestone-scan#102)
+
+### Added
+
+- `GET /version` names the archive instance serving (`instance.name`, `instance.purpose`, `instance.slot`) beside the release, so a client can tell production from a scratch or scale instance (bytestone-scan#99) (#70)
+- Instance slots: `archive.yaml` names a `slot` 0–9 (production is 0, said or not; a scratch or scale instance names its own), and `serve` listens on `localhost:8321+slot` unless `-addr` says otherwise, first asking who is on that address: nothing, it listens; the same instance, it says so and stops; another instance or anything else, it refuses naming what has the address. Several instances serve at once, and a scratch run cannot take production's address by accident (bytestone-scan#101) (#71)
+- Page items: a file received from elsewhere (a copy emailed, a phone photograph of prints) is an item of its own with `page.yaml` beside it, and the receipt names every held item's `kind`, `photo` or `page`, read off the bag; a bag holding both records is refused. The site shows a page's file as sent and its record with the photos cut from it linked, a photo's `front.cut_from` page and where on it the print lay, lists pages after photos in the gallery, and follows `supersedes`: a later scan of the print a copy was made from takes the copy's place while the copy's page stays (bytestone-scan#102) (#72)
+
 ## [0.13.0] - 2026-10-26
 
  - `GET /people/{id}/items` lists the receipts of every item homed with a person, held and reserved alike, in item-id order, one page at a time: `?limit=N` sets the page size (1000 by default and at most) and `?after=ITEM` starts past that item; a `Link: …; rel="next"` header carries the next page while items remain. `404` for a person not in the register, `400` for a limit under 1 or an `after` that is not an item id. Needed by bytestone-editor#3

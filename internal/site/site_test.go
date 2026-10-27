@@ -331,3 +331,70 @@ func TestFileSize(t *testing.T) {
 		}
 	}
 }
+
+// The gallery lists photos first and pages after them, and leaves off a
+// copy that a later scan supersedes; the copy's page is still built (#72).
+func TestBuildListsPagesAfterPhotosAndLeavesOutSupersededCopies(t *testing.T) {
+	out := build(t)
+	page := read(t, filepath.Join(out, "0", "index.html"))
+	wantAll(t, "0/index.html", page, `href="items/3/"`, `src="items/3/thumb.jpg"`, "Page received from Geraldine Example", `href="items/5/"`)
+	if strings.Contains(page, "items/4/") {
+		t.Error("0/index.html shows item 4, which item 5 supersedes")
+	}
+	order := []string{"items/0/thumb.jpg", "items/1/thumb.jpg", "items/5/thumb.jpg", "items/3/thumb.jpg"}
+	for i := 1; i < len(order); i++ {
+		if strings.Index(page, order[i-1]) > strings.Index(page, order[i]) {
+			t.Errorf("0/index.html lists %s before %s; want photos 0, 1, 5 then page 3", order[i], order[i-1])
+		}
+	}
+	if _, err := os.Stat(filepath.Join(out, "0", "items", "4", "index.html")); err != nil {
+		t.Error("the superseded copy's page is not built:", err)
+	}
+}
+
+// A page's item page shows the file as sent and what page.yaml says, and
+// links the photos cut from it (#72).
+func TestBuildPageItemPage(t *testing.T) {
+	out := build(t)
+	page := read(t, filepath.Join(out, "0", "items", "3", "index.html"))
+	wantAll(t, "0/items/3/index.html", page,
+		"<title>Page received from Geraldine Example</title>",
+		`src="display.jpg"`, "<figcaption>Page</figcaption>",
+		`<a href="page.jpg" download>JPEG</a>`, `24 × 16`, `300 ppi`,
+		"<th>Sent by</th>", "Geraldine Example",
+		"<th>Received</th>", "2026-10-27",
+		"<th>Device</th>", "office copier",
+		"<th>As sent</th>", "JPEG at 300 ppi",
+		"<th>Photos cut from it</th>", `<a href="../4/">4</a>`,
+		"20261027-1",
+	)
+	for _, absent := range []string{"Front", "Back", "What the back says"} {
+		if strings.Contains(page, absent) {
+			t.Errorf("0/items/3/index.html says %q: a page has no sides", absent)
+		}
+	}
+}
+
+// A photo cut from a page says so and where; a superseded copy and the
+// scan that supersedes it name each other (#72).
+func TestBuildItemPageLinksPageAndSupersession(t *testing.T) {
+	out := build(t)
+	copy := read(t, filepath.Join(out, "0", "items", "4", "index.html"))
+	wantAll(t, "0/items/4/index.html", copy,
+		"<th>Cut from</th>", `page <a href="../3/">3</a>`, "12–86 mm across, 20–74 mm down",
+		"<th>Superseded by</th>", `<a href="../5/">5</a>`,
+	)
+	scan := read(t, filepath.Join(out, "0", "items", "5", "index.html"))
+	wantAll(t, "0/items/5/index.html", scan, "<th>Supersedes</th>", `<a href="../4/">4</a>`)
+	for _, absent := range []string{"Cut from", "Superseded by"} {
+		if strings.Contains(scan, absent) {
+			t.Errorf("0/items/5/index.html says %q", absent)
+		}
+	}
+	plain := read(t, filepath.Join(out, "0", "items", "0", "index.html"))
+	for _, absent := range []string{"Cut from", "Supersede"} {
+		if strings.Contains(plain, absent) {
+			t.Errorf("0/items/0/index.html says %q though item 0 is a plain scan", absent)
+		}
+	}
+}

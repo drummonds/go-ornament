@@ -23,16 +23,36 @@ import (
 // itemView is one held item: on the person page its front's thumbnail,
 // captioned, linking to the item's own page at items/<id>/; on that page
 // the front and back at display size, each side's copies, and the photo
-// record.
+// record. A page (a file received from elsewhere, #72) has one side, the
+// file as sent, and a page record instead.
 type itemView struct {
 	ID      pid.ID
+	Kind    item.Kind
 	Href    string // the item page, relative to the person page
 	Thumb   string // the front's thumbnail, relative to the person page
 	HasBack bool
 	Caption string
 	Record  photoRecord
-	Front   sideView
-	Back    sideView // zero when !HasBack
+	Page    pageRecord // when Kind is item.Page
+	Front   sideView   // a page's one side: the file as sent
+	Back    sideView   // zero when !HasBack
+	// The ties between items, each a link when the person holds the other.
+	CutFrom      *itemRef  // the page this photo was cut from
+	Cuts         []itemRef // the photos cut from this page
+	Supersedes   *itemRef  // the copy this scan replaces
+	SupersededBy *itemRef  // the scan that replaced this copy; such a copy is left off the gallery
+}
+
+// IsPage is whether the item is a page rather than a photo.
+func (v itemView) IsPage() bool { return v.Kind == item.Page }
+
+// itemRef is a link from one item's page to another's, by id: Href is
+// relative to the item page, "" when the person does not hold the other
+// item, in which case the page shows the bare id.
+type itemRef struct {
+	ID    pid.ID
+	Href  string
+	Where string // for a cut: where on the page the print lay
 }
 
 // sideView is one side of the item on its page: the display rendition
@@ -106,12 +126,60 @@ type photoRecord struct {
 	Claims      []claim `yaml:"claims"`
 	Front       scan    `yaml:"front"`
 	Back        scan    `yaml:"back"`
+	Supersedes  *pid.ID `yaml:"supersedes"` // the copy this scan of the same print replaces
 }
 
-// scan is what the record says of one side's scanning: the master's
-// resolution.
+// scan is what the record says of one side's capture: the master's
+// resolution and, for a side cut from a received page, which page and
+// where on it.
 type scan struct {
-	MasterPPI int `yaml:"master_ppi"`
+	MasterPPI int     `yaml:"master_ppi"`
+	CutFrom   *pid.ID `yaml:"cut_from"`
+	Bounds    bounds  `yaml:"bounds"` // on the page, mm
+}
+
+// bounds is a rectangle on a page in millimetres from its top left.
+type bounds struct{ X0, Y0, X1, Y1 float64 }
+
+// Where is the bounds as the page says them, "12–86 mm across, 20–74 mm
+// down"; "" when the record gives none.
+func (b bounds) Where() string {
+	if b == (bounds{}) {
+		return ""
+	}
+	return fmt.Sprintf("%g–%g mm across, %g–%g mm down", b.X0, b.X1, b.Y0, b.Y1)
+}
+
+// pageRecord is what the site reads of the page.yaml beside a received
+// file (bytestone-scan story 102): who sent it and when, the device if
+// known, the file's format and declared ppi, the batch it came in with,
+// and the photos cut from it.
+type pageRecord struct {
+	Sender   string   `yaml:"sender"`
+	Received string   `yaml:"received"`
+	Device   string   `yaml:"device"`
+	Format   string   `yaml:"format"`
+	PPI      int      `yaml:"ppi"`
+	Batch    string   `yaml:"batch"`
+	Photos   []pid.ID `yaml:"photos"`
+}
+
+// AsSent is the file's format and resolution as received, "JPEG at 300 ppi".
+func (r pageRecord) AsSent() string {
+	switch {
+	case r.Format != "" && r.PPI > 0:
+		return fmt.Sprintf("%s at %d ppi", r.Format, r.PPI)
+	case r.PPI > 0:
+		return fmt.Sprintf("%d ppi", r.PPI)
+	}
+	return r.Format
+}
+
+func (r pageRecord) caption() string {
+	if r.Sender != "" {
+		return "Page received from " + r.Sender
+	}
+	return "Page received"
 }
 
 // claim is one thing said about the photo, with where it came from.
@@ -162,16 +230,19 @@ func (r photoRecord) caption() string {
 	return ""
 }
 
-// heldItems is the person's held items under root, id ascending, with
-// the latest recipe's renditions and the masters copied into dir under
+// heldItems is the person's held items under root in the order the
+// gallery shows them, photos then pages, each kind id ascending, with the
+// latest recipe's renditions and the masters copied into dir under
 // items/<id>/ (the back's renditions under back/; each master under its
-// own name). An item without renditions is left off and named in the
+// own name). The ties between them (cut from, supersedes) are linked
+// both ways. An item without renditions is left off and named in the
 // list of skipped ids.
-func heldItems(root, dir string) (shown []itemView, skipped []pid.ID, err error) {
+func heldItems(root, dir string) (views []itemView, skipped []pid.ID, err error) {
 	ids, err := held(filepath.Join(root, "items"))
 	if err != nil {
 		return nil, nil, err
 	}
+	var photos, pages []itemView
 	for _, id := range ids {
 		recipe, ok, err := latestRecipe(filepath.Join(root, "renditions", id.String()))
 		if err != nil {
@@ -181,28 +252,93 @@ func heldItems(root, dir string) (shown []itemView, skipped []pid.ID, err error)
 			skipped = append(skipped, id)
 			continue
 		}
-		rec, err := readPhotoRecord(filepath.Join(root, "items", id.String(), "data", "photo.yaml"))
+		v, err := heldItem(root, dir, id, recipe)
 		if err != nil {
 			return nil, nil, fmt.Errorf("item %s: %w", id, err)
 		}
-		bag := filepath.Join(root, "items", id.String())
-		rel := "items/" + id.String() + "/"
-		v := itemView{ID: id, Href: rel, Thumb: rel + "thumb.jpg", Caption: rec.caption(), Record: rec}
-		itemDir := filepath.Join(dir, "items", id.String())
-		v.Front, err = publishSide(bag, recipe, "", itemDir, rec.Front.MasterPPI)
-		if err != nil {
-			return nil, nil, fmt.Errorf("item %s: %w", id, err)
+		if v.IsPage() {
+			pages = append(pages, v)
+		} else {
+			photos = append(photos, v)
 		}
-		if _, err := os.Stat(filepath.Join(recipe, "back", "thumb.jpg")); err == nil {
-			v.Back, err = publishSide(bag, filepath.Join(recipe, "back"), "back/", itemDir, rec.Back.MasterPPI)
-			if err != nil {
-				return nil, nil, fmt.Errorf("item %s back: %w", id, err)
-			}
-			v.HasBack = true
-		}
-		shown = append(shown, v)
 	}
-	return shown, skipped, nil
+	views = append(photos, pages...)
+	tie(views)
+	return views, skipped, nil
+}
+
+// heldItem publishes one item's sides and reads its record.
+func heldItem(root, dir string, id pid.ID, recipe string) (itemView, error) {
+	bag := filepath.Join(root, "items", id.String())
+	rel := "items/" + id.String() + "/"
+	itemDir := filepath.Join(dir, "items", id.String())
+	v := itemView{ID: id, Kind: item.Photo, Href: rel, Thumb: rel + "thumb.jpg"}
+	if _, err := os.Stat(filepath.Join(bag, "data", "page.yaml")); err == nil {
+		rec, err := readPageRecord(filepath.Join(bag, "data", "page.yaml"))
+		if err != nil {
+			return v, err
+		}
+		v.Kind, v.Page, v.Caption = item.Page, rec, rec.caption()
+		v.Front, err = publishSide(bag, recipe, "", itemDir, rec.PPI)
+		return v, err
+	}
+	rec, err := readPhotoRecord(filepath.Join(bag, "data", "photo.yaml"))
+	if err != nil {
+		return v, err
+	}
+	v.Caption, v.Record = rec.caption(), rec
+	v.Front, err = publishSide(bag, recipe, "", itemDir, rec.Front.MasterPPI)
+	if err != nil {
+		return v, err
+	}
+	if _, err := os.Stat(filepath.Join(recipe, "back", "thumb.jpg")); err == nil {
+		v.Back, err = publishSide(bag, filepath.Join(recipe, "back"), "back/", itemDir, rec.Back.MasterPPI)
+		if err != nil {
+			return v, fmt.Errorf("back: %w", err)
+		}
+		v.HasBack = true
+	}
+	return v, nil
+}
+
+// tie links the items' records to each other: a photo to the page it was
+// cut from and the page back to it; a scan to the copy it supersedes and
+// the copy back to it. A link is to the other item's page when the person
+// holds it, else the bare id.
+func tie(views []itemView) {
+	at := map[pid.ID]int{}
+	for i, v := range views {
+		at[v.ID] = i
+	}
+	ref := func(id pid.ID) itemRef {
+		r := itemRef{ID: id}
+		if _, held := at[id]; held {
+			r.Href = "../" + id.String() + "/"
+		}
+		return r
+	}
+	for i := range views {
+		v := &views[i]
+		if v.IsPage() {
+			for _, id := range v.Page.Photos {
+				v.Cuts = append(v.Cuts, ref(id))
+			}
+			continue
+		}
+		if from := v.Record.Front.CutFrom; from != nil {
+			r := ref(*from)
+			r.Where = v.Record.Front.Bounds.Where()
+			v.CutFrom = &r
+		}
+		if old := v.Record.Supersedes; old != nil {
+			r := ref(*old)
+			v.Supersedes = &r
+			if j, held := at[*old]; held {
+				back := ref(v.ID)
+				views[j].SupersededBy = &back
+			}
+		}
+	}
 }
 
 // held is the ids of the bags under items/: each directory named by an
@@ -266,6 +402,15 @@ func complete(recipe string) bool {
 		}
 	}
 	return true
+}
+
+func readPageRecord(path string) (pageRecord, error) {
+	var rec pageRecord
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return rec, err
+	}
+	return rec, yaml.Unmarshal(b, &rec)
 }
 
 func readPhotoRecord(path string) (photoRecord, error) {

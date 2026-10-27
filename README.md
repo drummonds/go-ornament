@@ -73,6 +73,16 @@ pixel size, the record's `master_ppi`, file size) as a download, and the
 display, thumbnail and tiny renditions. An item with no renditions is
 left off and reported by the build.
 
+A page (a file received from elsewhere, holding one or more prints)
+comes after the photos in the gallery: it is evidence, not a picture to
+browse. Its page shows the file as sent and what its `page.yaml` says
+(sender, received, device, format and ppi, the photos cut from it, each
+linked); a photo cut from a page says which and where
+(`front.cut_from`, `front.bounds`). A later scan of the print a copy was
+made from names the copy (`supersedes`): the gallery shows the scan and
+not the copy, whose page stays and says what superseded it. These links
+are to items the same person holds; another's is shown as a bare id.
+
 ## Vocabulary
 
 | Term | Meaning |
@@ -85,9 +95,14 @@ left off and reported by the build.
 | Album, Photo | Pictures we may publish, with credit |
 | Resource | A document about the person the site publishes |
 | Archive | The primary store: a directory per person ([docs/archive.md](docs/archive.md)) |
-| Archive instance | One archive tree, named by its `archive.yaml` (`name`, `purpose`); `build` and `serve` report which they are on |
+| Archive instance | One archive tree, named by its `archive.yaml` (`name`, `purpose`, `slot`); `build` and `serve` report which they are on |
+| Slot | An instance's place among the ten that may serve at once, 0 to 9, and so its address: `serve` listens on `localhost:8321+slot`. Production is slot 0, so its clients default to `localhost:8321`; a scratch or scale instance names its own |
 | Production | The one instance on the NAS, `purpose: production`; bulk writers refuse it |
 | Item | One archived thing with its own id, kept as a bag in its home person's directory |
+| Kind | What an item is: a *photo*, a print scanned here with `photo.yaml` beside it, or a *page*, with `page.yaml`. Read off the bag; the receipt names it |
+| Page | A file received from elsewhere (a copy emailed, a phone photograph of prints), kept unaltered as an item of its own; the prints on it are photos cut from it, as from a bed scan |
+| Cut from | A photo's tie to the page it was cut from and where on it the print lay; the page lists its photos |
+| Supersedes | A later scan's tie to the copy of the same print it replaces; the site shows the scan in the copy's place and the copy stays |
 | Mirror | The laptop's copy of the archive's people tree without items and renditions, which the build reads |
 | Site | The static output: `/` index, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
 
@@ -109,7 +124,7 @@ Edit a record in the mirror, then `task archive:push` or `person:push`.
 
 `.env` (gitignored; `.env.example`) may set `BYTESTONE_ARCHIVE`, the
 archive the build and the service read, and `BYTESTONE_ADDR`, where the
-service listens; the defaults are the mirror and `localhost:8321`.
+service listens; the defaults are the mirror and the instance's slot address.
 
 Every archive instance names itself in `archive.yaml` at its root, and
 `build` and `serve` refuse a tree without one:
@@ -117,7 +132,15 @@ Every archive instance names itself in `archive.yaml` at its root, and
 ```yaml
 name: bytestone
 purpose: production   # or scratch, or scale
+slot: 0               # production's; a scratch or scale instance takes 1 to 9
 ```
+
+`serve` listens on `localhost:8321+slot` unless `-addr` says otherwise,
+and first asks who is on that address: nothing, it listens; the same
+instance, it says so and stops; another instance or something else, it
+refuses, naming what has the address. So several instances serve at once,
+each where its slot puts it, and a scratch run cannot take production's
+address by accident.
 
 The mirror is production's copy and carries production's file, so it is
 production for this purpose. Anything that writes in bulk (a synthetic
@@ -142,9 +165,12 @@ and a receipt for either.
 | `POST /people/{id}/items` | Reserve the next item id, homed with the person: `201` and the receipt, `status: reserved` |
 | `PUT /items/{item}` | Deposit for a reserved id, the body a tar holding the bag under `bag/` and each master's renditions under `renditions/<recipe>/` (`display.jpg`, `thumb.jpg`, `tiny.jpg`, `recipe.yaml` naming the master's sha256; the back's under `back/`): `201` and the receipt, `status: held`, with `payload`, the bag's manifest; `200` when the same bag is held already (its renditions stay); `400` a bag not whole or naming another id, or a refusal `renditions` (`file` is what is missing or wrong, or the master with none); `404` an id not reserved; `409` a refusal, `duplicate` (a picture in the bag is held as part of `duplicate_of`, homed with `home`) or `conflict` (the id holds a bag with other checksums). The layout is in `docs/archive.md`, *Depositing an item* |
 | `GET /items/{item}` | The receipt: `reserved`, or `held` with the manifest; `404` if there is none |
-| `GET /version` | `{"version": "v0.6.0"}`: the life-weaver release serving; `(devel)` for a local build |
+| `GET /version` | `{"version": "v0.14.0", "instance": {"name": "bytestone", "purpose": "production", "slot": 0}}`: the life-weaver release serving (`(devel)` for a local build) and the archive instance it serves, so a client can tell production from a scratch or scale instance |
 
-A receipt is `{"item", "home", "status", "payload": {"data/front.tif": "<sha256>", …}}`.
+A receipt is `{"item", "home", "status", "kind", "payload": {"data/front.tif": "<sha256>", …}}`;
+`kind` is `photo` or `page`, read off the held bag (`data/page.yaml`
+makes a page), and absent while the id is only reserved. A bag holding
+both records is refused.
 The scanner closes a batch once every photo's receipt says `held`.
 
 ## Links
