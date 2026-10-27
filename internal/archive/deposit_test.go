@@ -183,3 +183,23 @@ func TestDepositRefusals(t *testing.T) {
 		t.Errorf("after refusal item 1 is %s", still.Status)
 	}
 }
+
+// A page's receipt says so: kind is page for a bag holding page.yaml,
+// photo otherwise, and absent while reserved (#72).
+func TestTheReceiptNamesTheKind(t *testing.T) {
+	srv, _ := serveWritable(t)
+	var reserved map[string]any
+	do(t, srv, "POST", "/people/0/items", nil, &reserved)
+	if _, has := reserved["kind"]; has {
+		t.Errorf("reserved receipt carries a kind: %v", reserved)
+	}
+	var r item.Receipt
+	b := bag(t, "0", map[string][]byte{"page.tif": []byte("II*\x00a page as emailed"), "page.yaml": []byte("sender: A relative\n")})
+	if resp := do(t, srv, "PUT", "/items/0", b, &r); resp.StatusCode != http.StatusCreated || r.Kind != item.Page {
+		t.Errorf("page: %d %+v", resp.StatusCode, r)
+	}
+	do(t, srv, "POST", "/people/0/items", nil, nil)
+	if resp := do(t, srv, "PUT", "/items/1", bag(t, "1", map[string][]byte{"front.tif": front, "photo.yaml": []byte("a: 1\n")}), &r); resp.StatusCode != http.StatusCreated || r.Kind != item.Photo {
+		t.Errorf("photo: %d %+v", resp.StatusCode, r)
+	}
+}

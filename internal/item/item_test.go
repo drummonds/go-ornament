@@ -514,3 +514,63 @@ func TestHomedListsAPersonsItemsInIDOrder(t *testing.T) {
 		t.Errorf("person 3: %+v", got)
 	}
 }
+
+var (
+	page     = []byte("\xff\xd8a page of prints, as emailed")
+	pageYAML = []byte("sender: A relative\nreceived: 2026-10-27\nformat: JPEG\nppi: 300\n")
+)
+
+// The receipt names the item's kind: a bag with page.yaml is a page, any
+// other a photo; a reserved id has no kind yet (#72).
+func TestTheReceiptNamesTheKind(t *testing.T) {
+	dir := root(t)
+	items := open(t, dir)
+	photoID := reserve(t, items, 0)
+	if r, _ := items.Get(photoID); r.Kind != "" {
+		t.Errorf("reserved: kind %q, want none", r.Kind)
+	}
+	r, err := items.Deposit(photoID, bytes.NewReader(bag(t, "0", map[string][]byte{"front.tif": front, "photo.yaml": photo})))
+	if err != nil || r.Kind != Photo {
+		t.Errorf("photo: %+v, %v", r, err)
+	}
+	pageID := reserve(t, items, 0)
+	r, err = items.Deposit(pageID, bytes.NewReader(bag(t, "1", map[string][]byte{"page.jpg": page, "page.yaml": pageYAML})))
+	if err != nil || r.Kind != Page || r.Payload["data/page.jpg"] != sum(page) {
+		t.Errorf("page: %+v, %v", r, err)
+	}
+	bare := reserve(t, items, 0)
+	if r, err := items.Deposit(bare, bytes.NewReader(bag(t, "2", map[string][]byte{"front.tif": []byte("II*\x00a print, no record")}))); err != nil || r.Kind != Photo {
+		t.Errorf("no record: %+v, %v", r, err)
+	}
+	again := open(t, dir)
+	if r, _ := again.Get(pageID); r.Kind != Page {
+		t.Errorf("after reopening, page %s is %q", pageID, r.Kind)
+	}
+	if r, _ := again.Get(photoID); r.Kind != Photo {
+		t.Errorf("after reopening, photo %s is %q", photoID, r.Kind)
+	}
+}
+
+func TestABagWithBothRecordsIsBad(t *testing.T) {
+	items := open(t, root(t))
+	id := reserve(t, items, 0)
+	_, err := items.Deposit(id, bytes.NewReader(bag(t, "0", map[string][]byte{"front.tif": front, "photo.yaml": photo, "page.yaml": pageYAML})))
+	var bad *BagError
+	if !errors.As(err, &bad) {
+		t.Fatalf("got %v, want a BagError", err)
+	}
+	if r, _ := items.Get(id); r.Status != Reserved {
+		t.Errorf("after refusal the id is %s", r.Status)
+	}
+}
+
+// A page's picture needs its renditions like any other.
+func TestAPageWithoutRenditionsIsRefused(t *testing.T) {
+	items := open(t, root(t))
+	id := reserve(t, items, 0)
+	_, err := items.Deposit(id, bytes.NewReader(tarOf(t, under("bag/", bagFiles(t, "0", map[string][]byte{"page.jpg": page, "page.yaml": pageYAML})))))
+	var missing *RenditionError
+	if !errors.As(err, &missing) {
+		t.Fatalf("got %v, want a RenditionError", err)
+	}
+}
