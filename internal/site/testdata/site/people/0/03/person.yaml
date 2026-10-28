@@ -1,0 +1,5 @@
+name: Jean Example
+short: Jean
+born:
+  date: 1896-02-11
+parents: [1, 2]

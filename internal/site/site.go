@@ -1,5 +1,5 @@
-// Package site renders a Register as a static site: an index at /, a page
-// per person at /<id>/, and under it the person's photographs, documents
+// Package site renders a Register as a static site: the front page at /
+// (the featured life, the search), a page per person at /<id>/, and under it the person's photographs, documents
 // (Markdown documents rendered as pages at /<id>/<name>/) and a page per
 // held item (/<id>/items/<item>/) with its renditions.
 package site
@@ -43,7 +43,10 @@ func Build(reg *person.Register, out string, log io.Writer) error {
 			return err
 		}
 	}
-	if err := render(filepath.Join(out, "index.html"), "index.html", reg); err != nil {
+	if err := render(filepath.Join(out, "index.html"), "index.html", front(reg)); err != nil {
+		return err
+	}
+	if err := writeSearch(reg, out); err != nil {
 		return err
 	}
 	for _, p := range reg.People {

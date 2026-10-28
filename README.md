@@ -23,9 +23,11 @@ life-weaver id 20000000000   # jm1fj00
 life-weaver id jm1fj00       # 20000000000
 ```
 
-`pid` is a public package, as are `person` (the record and the register)
-and `archive` (the instance an archive tree says it is, below):
-bytestone-loader imports them to write records into a sandbox archive.
+`pid` is a public package, as are `person` (the record and the register),
+`archive` (the instance an archive tree says it is, below) and `names`
+(how a name is searched: its folded form and the match, story 007):
+bytestone-loader imports the first three to write records into a sandbox
+archive.
 
 ## Records
 
@@ -104,19 +106,42 @@ are to items the same person holds; another's is shown as a bare id.
 | Cut from | A photo's tie to the page it was cut from and where on it the print lay; the page lists its photos |
 | Supersedes | A later scan's tie to the copy of the same print it replaces; the site shows the scan in the copy's place and the copy stays |
 | Mirror | The laptop's copy of the archive's people tree without items and renditions, which the build reads |
-| Site | The static output: `/` index, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
+| Site | The static output: `/` the front page, `/<id>/` page, `/<id>/<file>` downloads, `/<id>/<name>/` document pages |
+| Front page | The featured life with their family as a tree, the count of lives, the slogan and the search (story 006) |
+| Featured life | The person the front page opens with: the best-recorded (portrait and bio) with the most kin, else the best-connected |
+| Kinship | How two people are connected: the shortest chain of parents, children and spouses, drawn in the browser by Go compiled to wasm when a search match is chosen |
+| Folded name | A name's search form: script-specific variation that does not tell people apart removed (`names.Fold`, story 007) |
+| Shard | One file of the static search index, `names/<key>.json`, the key a word's first two runes; a query fetches one |
+
+## Search
+
+A name is found the same way on the front page and in the service:
+every word of the folded query is a prefix of a word of the folded name
+or short form, in any order (`names.Match`). Folding drops case, accents
+and other marks, maps letters that do not decompose (ø, æ, ß, ł…),
+takes each Han character as a word, drops apostrophes and turns other
+punctuation into spaces, so `vict dru` finds Victoria Drummond,
+`odeg` finds Ødegaard and `白` finds 李白; `ria` does not find Victoria.
+No transliteration yet: `Victoria` does not find Виктория.
+
+The site ships the index as shards, `names/<key>.json`, one per
+two-rune prefix of a word (an initial or a Han character is a key on its
+own), each holding everyone with such a word; the page's Go
+(`kinship.wasm`) fetches the shard of the query's longest word and
+matches the whole query within it, so a sandbox of millions searches
+without a server. One typed letter finds initials; two find names.
 
 ## Usage
 
 ```sh
 task archive:pull      # NAS → mirror (~/.local/share/bytestone/archive): archive.yaml and the people tree, less items and renditions
 task person:pull ID=0  # one person entire, items included
-task build             # mirror → site/
+task build             # mirror → site/, then the front page's wasm (task wasm)
 task archive:push      # mirror → NAS (adds and updates; never deletes on the NAS)
 task person:push ID=0  # one person entire
 task serve             # the archive service's API over the mirror (below)
 task preview           # preview site/ locally
-task check             # fmt, vet, test
+task check             # fmt, vet, lint, test
 ```
 
 Edit a record in the mirror, then `task archive:push` or `person:push`.
@@ -159,7 +184,7 @@ and a receipt for either.
 | Call | Answer |
 |---|---|
 | `GET /people` | Every entry in the register, by id: `id`, `name`, `short`, `summary`, `born`, `died` |
-| `GET /people?q=words` | The entries whose name or short form holds every word, case-insensitively |
+| `GET /people?q=words` | The entries the query finds: every word of the folded query a prefix of a word of the folded name or short form (`names.Match`; README *Search*) |
 | `GET /people/{id}` | The person's record as JSON, the YAML fields under the same names; `404` if there is none, `400` if the id does not parse |
 | `GET /people/{id}/items` | The receipts of every item homed with the person, held and reserved alike, in item-id order, as a JSON array; `[]` for none; `404` if there is no such person. One page at a time: `?limit=N` sets the page size (1000 by default and at most; `400` under 1) and `?after=ITEM` starts past that item (`400` if not an item id). When items remain the answer carries `Link: </people/{id}/items?after=…&limit=…>; rel="next"` |
 | `POST /people/{id}/items` | Reserve the next item id, homed with the person: `201` and the receipt, `status: reserved` |

@@ -11,10 +11,10 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 
 	instance "git.bytestone.uk/hum3/life-weaver/archive"
 	"git.bytestone.uk/hum3/life-weaver/internal/item"
+	"git.bytestone.uk/hum3/life-weaver/names"
 	"git.bytestone.uk/hum3/life-weaver/person"
 	"git.bytestone.uk/hum3/life-weaver/pid"
 )
@@ -49,7 +49,7 @@ const MaxPage = 1000
 
 // Handler routes the API:
 //
-//	GET /people[?q=words]     the register's entries, by id; with q, those whose name or short form holds every word
+//	GET /people[?q=words]     the register's entries, by id; with q, those the query finds (names.Match on name and short form)
 //	GET /people/{id}          the person's record
 //	GET /people/{id}/items[?limit=N][&after=ITEM]
 //	                          the receipts of every item homed with the person, held and reserved alike, in item-id
@@ -203,27 +203,15 @@ func (s *Service) item(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) people(w http.ResponseWriter, r *http.Request) {
-	words := strings.Fields(strings.ToLower(r.FormValue("q")))
+	q := r.FormValue("q")
 	entries := []Entry{}
 	for _, p := range s.reg.People {
-		if !matches(p, words) {
+		if !names.Match(p.Name+" "+p.Short, q) {
 			continue
 		}
 		entries = append(entries, Entry{ID: p.ID, Name: p.Name, Short: p.Short, Summary: p.Summary, Born: p.Born, Died: p.Died})
 	}
 	writeJSON(w, entries)
-}
-
-// matches is whether every word is in the person's name or short form,
-// case-insensitively; no words match everyone.
-func matches(p *person.Person, words []string) bool {
-	name, short := strings.ToLower(p.Name), strings.ToLower(p.Short)
-	for _, w := range words {
-		if !strings.Contains(name, w) && !strings.Contains(short, w) {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *Service) person(w http.ResponseWriter, r *http.Request) {

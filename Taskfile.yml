@@ -22,9 +22,10 @@ tasks:
     cmds:
       - go fmt ./...
   vet:
-    desc: Vet Go code
+    desc: Vet Go code, the page's wasm included
     cmds:
       - go vet ./...
+      - GOOS=js GOARCH=wasm go vet ./cmd/kinship
   lint:
     desc: Run golangci-lint
     cmds:
@@ -78,9 +79,15 @@ tasks:
       - '{{.RSYNC}} {{.MIRROR}}/people/{{.DIR}}/ {{.NAS}}:{{.ARCHIVE}}/people/{{.DIR}}/'
 
   build:
-    desc: Build the site from the mirror into site/
+    desc: Build the site from the mirror into site/, with the front page's wasm (search and kinship)
     cmds:
       - go run ./cmd/life-weaver build -archive {{.MIRROR}} -out site
+      - task: wasm
+  wasm:
+    desc: Compile the front page's Go (cmd/kinship) to site/kinship.wasm, with Go's wasm_exec.js
+    cmds:
+      - GOOS=js GOARCH=wasm go build -ldflags=-s -trimpath -o site/kinship.wasm ./cmd/kinship
+      - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" site/
   serve:
     desc: Run the archive service's API over the archive (BYTESTONE_ARCHIVE, BYTESTONE_ADDR from .env)
     cmds:
