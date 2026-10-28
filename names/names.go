@@ -73,3 +73,36 @@ func prefixOfAny(words []string, q string) bool {
 	}
 	return false
 }
+
+// KeyLen is how many runes of a word name its shard.
+const KeyLen = 2
+
+// Key is the shard a word belongs to: its first KeyLen runes, folded, or
+// the whole word when it is shorter (an initial; a Han character, which
+// is a word of its own). "" for a word that folds to nothing.
+func Key(word string) string {
+	w := strings.Fields(Fold(word))
+	if len(w) == 0 {
+		return ""
+	}
+	r := []rune(w[0])
+	if len(r) > KeyLen {
+		r = r[:KeyLen]
+	}
+	return string(r)
+}
+
+// Keys is every shard a name is indexed under: the Key of each of its
+// folded words, once each, in the order the words come.
+func Keys(name string) []string {
+	var keys []string
+	seen := map[string]bool{}
+	for _, w := range strings.Fields(Fold(name)) {
+		k := Key(w)
+		if !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}

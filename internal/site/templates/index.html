@@ -4,18 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lives</title>
+<meta name="description" content="Every life is a story, and a story shared makes us happier. A record and a life history for each person, one page each.">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="favicon.svg">
 </head>
 <body>
 <header class="site"><a href="./">Lives</a></header>
-<main>
-<h1>Lives</h1>
-<p>A record and a life history for each person, one page each.</p>
-<ul class="people">
-{{range .People}}<li><a href="{{.ID}}/">{{.Name}}</a>{{with .Years}} <span class="years">{{.}}</span>{{end}}{{with .Summary}} — {{.}}{{end}}</li>
-{{end}}</ul>
+<main class="front"{{with .Featured}} data-featured="{{.ID}}"{{end}}>
+<p class="slogan">Every life is a story, and a story shared makes us happier.</p>
+<p class="count"><strong>{{.Lives}}</strong> lives, a record and a life history for each, one page each.</p>
+<section class="search">
+<form role="search" onsubmit="return false">
+<label for="q">Find a person</label>
+<input type="search" id="q" name="q" placeholder="A name" autocomplete="off" spellcheck="false">
+</form>
+<ol id="results" class="results"></ol>
+</section>
+{{with .Featured}}
+<section class="featured">
+<header{{if $.Portrait}} class="with-portrait"{{end}}>
+{{with $.Portrait}}<a href="{{$.Featured.ID}}/"><img class="portrait" src="{{.}}" alt="{{$.Featured.Name}}"></a>
+{{end}}<div>
+<h1><a href="{{.ID}}/">{{.Name}}</a></h1>
+{{with .Lifespan}}<p class="lifespan">{{.}}</p>{{end}}
+{{with .Summary}}<p class="summary">{{.}}</p>{{end}}
+</div>
+</header>
+<figure class="tree">
+{{range $.Tree}}<section class="generation">
+<h3>{{.Title}}</h3>
+<ol>
+{{range .People}}<li{{with .Role}} class="{{.}}"{{end}}><a href="{{.P.ID}}/">{{.P.Label}}</a>{{with .P.Years}}<span class="years">{{.}}</span>{{end}}</li>
+{{end}}</ol>
+</section>
+{{end}}</figure>
+</section>
+{{end}}
+<dialog id="kinship" class="kinship"></dialog>
 </main>
 <footer>Built by <a href="https://git.bytestone.uk/hum3/life-weaver">life-weaver</a>.</footer>
+<script src="wasm_exec.js"></script>
+<script>
+const go = new Go();
+WebAssembly.instantiateStreaming(fetch("kinship.wasm"), go.importObject)
+  .then(r => go.run(r.instance))
+  .catch(e => console.error("kinship.wasm:", e));
+</script>
 </body>
 </html>

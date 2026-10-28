@@ -1,6 +1,6 @@
 # 007 — Search over folded names (#77)
 
-**Status:** in progress
+**Status:** in progress (steps 1 to 3 built; release pending)
 **Roadmap:** towards #10 (search and an index by name, place and year)
 
 ## Why
@@ -22,7 +22,8 @@ places: the page and the service, and later the key a database indexes.
 | Word | A run of a folded name between spaces; in scripts written without spaces (Han) each character is a word |
 | Query | What a searcher typed; folded the same way |
 | Match | Every word of the folded query is a prefix of some word of the folded name, in any order (`names.Match`); an empty query matches every name |
-| Shard | One file of the static index, the folded names that start with a prefix (later in this story) |
+| Key | The shard a word belongs to: its first two runes (`names.KeyLen`), or the whole word when shorter: an initial, a Han character |
+| Shard | One file of the static index, `names/<key>.json`: everyone with a word of that key in their name or short form, in folded-name order |
 
 ## Folding
 
@@ -55,10 +56,35 @@ written *oe*.
 | Виктория Иванова | `Victoria` | no: no transliteration yet |
 | any | (empty) | yes |
 
+## The index
+
+Each entry (`id`, `name`, `short`, `years`, `summary`) is written into
+the shard of every word of its name and short form, so *Victoria
+Alexandrina Drummond* is in `vi`, `al` and `dr`. A query looks in one
+shard, that of its longest word (the most selective; the first of
+equals), and the whole query is matched within it.
+
+| Query | Shard fetched | Then |
+|---|---|---|
+| `vict` | `vi` | matched within |
+| `vi dru` | `dr` | *vi* must also match within |
+| `v` | `v` | the one-letter words only: initials. One letter finds initials, two find names |
+| `李` | `李` | a Han character is a whole word and a whole key |
+| (empty) | none | nothing listed |
+| a key no name has | none: `404` | nothing listed |
+
+The key is two runes rather than one so that a sandbox of a million
+names has shards of tens of kilobytes, not megabytes, at the price of
+the one-letter rule above.
+
 ## What changes
 
-1. `names`, a public package: `Fold` and `Match`, pinned by the tables above.
-2. `GET /people?q=` and the front page's search both use it, the page through `kinship.wasm`, which becomes the page's Go.
-3. A sharded static index by folded prefix, fetched on demand.
+1. `names`, a public package: `Fold`, `Match`, `Key` and `Keys`, pinned by the tables above.
+2. `GET /people?q=` uses `names.Match` over the name and short form, so a prefix finds a name and a substring does not.
+3. `internal/index`: the shards (`Shards`, `Shard`, `Find`); the build writes them; the front page's `kinship.wasm` (story 006) fetches one per query and lists the matches.
 
-This commit is step 1.
+## Out of scope
+
+- Transliteration between scripts, and *oe* for *ö*: above.
+- Place and year in the search (#10).
+- The database index (#7, #11): the folded form is its key when it comes.

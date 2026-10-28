@@ -1,6 +1,9 @@
 package names
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFold(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
@@ -57,6 +60,41 @@ func TestMatch(t *testing.T) {
 	} {
 		if got := Match(c.name, c.query); got != c.want {
 			t.Errorf("Match(%q, %q) = %v, want %v", c.name, c.query, got, c.want)
+		}
+	}
+}
+
+func TestKeys(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		want []string
+	}{
+		{"Victoria Alexandrina Drummond", []string{"vi", "al", "dr"}},
+		{"Victoria Drummond Victoria", []string{"vi", "dr"}}, // one key per distinct prefix
+		{"J Smith", []string{"j", "sm"}},                     // an initial is a word of its own
+		{"李白", []string{"李", "白"}},                           // Han: each character a word, so its own key
+		{"Виктория Иванова", []string{"ви", "ив"}},
+		{"Ødegaard", []string{"od"}},
+		{"", nil},
+	} {
+		if got := Keys(c.name); strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("Keys(%q) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestKey(t *testing.T) {
+	for _, c := range []struct{ word, want string }{
+		{"victoria", "vi"},
+		{"Vict", "vi"},
+		{"v", "v"},
+		{"李", "李"},
+		{"виктория", "ви"},
+		{"ø", "o"},
+		{"", ""},
+	} {
+		if got := Key(c.word); got != c.want {
+			t.Errorf("Key(%q) = %q, want %q", c.word, got, c.want)
 		}
 	}
 }

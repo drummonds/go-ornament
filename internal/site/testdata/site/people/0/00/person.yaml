@@ -10,7 +10,11 @@ died:
   place: Burgess Hill
 buried:
   place: Example Castle
-parents: [1]
+parents: [1, 2]
+marriages:
+  - spouse: 4
+    date: 1920-05-05
+    place: Errol
 bio: |
   Ada was an **engineer**.
 resources:

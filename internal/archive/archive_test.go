@@ -81,6 +81,9 @@ func TestPeopleListsTheRegisterByID(t *testing.T) {
 	}
 }
 
+// TestPeopleMatchesEveryWordOfQAgainstNameOrShort: names.Match over the
+// name and short form, so a query folds as a name does and each of its
+// words is a prefix of a word of the name.
 func TestPeopleMatchesEveryWordOfQAgainstNameOrShort(t *testing.T) {
 	srv := serve(t)
 	cases := []struct {
@@ -88,6 +91,9 @@ func TestPeopleMatchesEveryWordOfQAgainstNameOrShort(t *testing.T) {
 		want []string
 	}{
 		{"example", []string{"Ada Example", "Malcolm Example", "Geraldine Example", "Jean Example"}},
+		{"ex", []string{"Ada Example", "Malcolm Example", "Geraldine Example", "Jean Example"}},
+		{"éxample", []string{"Ada Example", "Malcolm Example", "Geraldine Example", "Jean Example"}},
+		{"xample", nil}, // a prefix, not a substring
 		{"ADA", []string{"Ada Example"}},
 		{"malcolm example", []string{"Malcolm Example"}},
 		{"example malcolm", []string{"Malcolm Example"}},
