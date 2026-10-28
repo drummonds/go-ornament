@@ -59,3 +59,35 @@ code { font-size: .9em; }
 @media (max-width: 40rem) {
   .facts { float: none; width: auto; margin: 0 0 1rem; }
 }
+
+/* The front page */
+.front .slogan { font-size: 1.4rem; font-style: italic; margin: 0 0 .25rem; }
+.front .count { margin: 0 0 1rem; color: var(--muted); }
+.search { font-family: system-ui, sans-serif; margin-bottom: 2rem; }
+.search label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: .25rem; }
+.search input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.1rem; padding: .5rem .75rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.results { list-style: none; padding: 0; margin: .5rem 0 0; }
+.results li { padding: .4rem 0; border-bottom: 1px solid var(--rule); }
+.results li.none { color: var(--muted); border: 0; }
+.results button { font: inherit; color: var(--link); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.results .summary { font-size: .95rem; margin: 0; color: var(--muted); }
+.featured > header.with-portrait { display: flex; gap: 1.5rem; align-items: flex-start; }
+.featured h1 a { color: inherit; text-decoration: none; }
+.tree { font-family: system-ui, sans-serif; font-size: .9rem; margin: 1.5rem 0 0; }
+.generation { position: relative; text-align: center; }
+.generation + .generation { margin-top: 1.25rem; }
+.generation + .generation::before { content: ""; position: absolute; top: -1.25rem; left: 50%; height: 1.25rem; border-left: 1px solid var(--rule); }
+.generation h3 { font-size: .8rem; font-weight: normal; color: var(--muted); margin: 0 0 .3rem; }
+.generation ol { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1rem; padding: 0; margin: 0; }
+.generation li { padding: .35rem .7rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
+.generation li.self { border-color: var(--link); font-weight: 600; }
+.generation li.spouse { border-style: dashed; }
+.generation .years { display: block; font-size: .8rem; color: var(--muted); font-weight: normal; }
+.kinship { font-family: system-ui, sans-serif; max-width: 30rem; padding: 1.25rem 1.5rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.kinship::backdrop { background: rgba(0, 0, 0, .4); }
+.kinship h2 { margin-top: 0; border: 0; }
+.kinship ol { padding-left: 1.2rem; }
+.kinship li { margin: .35rem 0; }
+.kinship .tie { color: var(--muted); font-size: .85rem; display: block; }
+.kinship form { text-align: right; margin: 1rem 0 0; }
+.kinship button { font: inherit; padding: .3rem .8rem; }
