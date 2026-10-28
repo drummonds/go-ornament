@@ -23,9 +23,11 @@ life-weaver id 20000000000   # jm1fj00
 life-weaver id jm1fj00       # 20000000000
 ```
 
-`pid` is a public package, as are `person` (the record and the register)
-and `archive` (the instance an archive tree says it is, below):
-bytestone-loader imports them to write records into a sandbox archive.
+`pid` is a public package, as are `person` (the record and the register),
+`archive` (the instance an archive tree says it is, below) and `names`
+(how a name is searched: its folded form and the match, story 007):
+bytestone-loader imports the first three to write records into a sandbox
+archive.
 
 ## Records
 
