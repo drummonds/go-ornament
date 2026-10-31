@@ -496,7 +496,7 @@ func (c *canvas) flood(op, x0, y0, x1, y1 float64) {
 func (c *canvas) svg(width float64) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" style="color:#fff">`, num(width*10), num(c.height*10))
-	b.WriteString("\n<!-- The floral margin of life-weaver, a port of florilegium, Copyright (c) 2026 Kevin Raymond, MIT License. One ink: currentColor for the washes, black for the streaks lifted out; the page reads it as a luminance mask. -->\n")
+	b.WriteString("\n<!-- An ornament of life-weaver, a port of florilegium, Copyright (c) 2026 Kevin Raymond, MIT License. One ink: currentColor for the washes, black for the streaks lifted out; the page reads it as a luminance mask. -->\n")
 	b.WriteString("<defs>\n")
 	for _, d := range c.defs {
 		b.WriteString(d)
