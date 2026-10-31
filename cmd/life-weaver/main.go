@@ -3,6 +3,7 @@
 //
 //	life-weaver build [-archive DIR] [-out site]
 //	life-weaver serve [-archive DIR] [-addr HOST:PORT]        the archive service's API: the register, deposits; on localhost:8321+slot by default
+//	life-weaver fixity [-archive DIR] [ITEM ...]              recompute every held item's checksums from disk, or the items named; fails on any fault
 //	life-weaver id 20000000000     print the URL form of a number
 //	life-weaver id jm1fj00         print the number behind a URL form
 //	life-weaver dir jm1fj00        print the person's directory under people/
@@ -12,6 +13,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -37,6 +39,8 @@ func main() {
 		err = build(os.Args[2:])
 	case "serve":
 		err = serve(os.Args[2:])
+	case "fixity":
+		err = fixity(os.Args[2:], os.Stdout)
 	case "id":
 		err = id(os.Args[2:])
 	case "dir":
@@ -51,7 +55,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver serve [-archive DIR] [-addr HOST:PORT]\n       life-weaver id NUMBER|CODE\n       life-weaver dir NUMBER|CODE")
+	fmt.Fprintln(os.Stderr, "usage: life-weaver build [-archive DIR] [-out DIR]\n       life-weaver serve [-archive DIR] [-addr HOST:PORT]\n       life-weaver fixity [-archive DIR] [ITEM ...]\n       life-weaver id NUMBER|CODE\n       life-weaver dir NUMBER|CODE")
 	os.Exit(2)
 }
 
@@ -113,6 +117,55 @@ func serve(args []string) error {
 	}
 	fmt.Printf("life-weaver %s: archive %s, slot %d, %d people from %s on http://%s/people\n", version(), in, in.Slot, len(reg.People), *dir, *addr)
 	return http.ListenAndServe(*addr, service.New(in, reg, items, version()).Handler())
+}
+
+// fixity recomputes the checksums of every held item in the archive at
+// -archive, or of the items named, from the bags on disk, and reports
+// each on out: the monthly fixity run (#87). It fails when any item is
+// not sound, or an item named is not held.
+func fixity(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("fixity", flag.ExitOnError)
+	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it)")
+	_ = fs.Parse(args) // ExitOnError
+	if _, err := archive.Load(*dir); err != nil {
+		return err
+	}
+	items, err := item.Open(*dir)
+	if err != nil {
+		return err
+	}
+	ids := items.Held()
+	if fs.NArg() > 0 {
+		ids = ids[:0]
+		for _, a := range fs.Args() {
+			id, err := pid.Parse(a)
+			if err != nil {
+				return fmt.Errorf("%s: %w", a, err)
+			}
+			ids = append(ids, id)
+		}
+	}
+	failed := 0
+	for _, id := range ids {
+		f, ok := items.Fixity(id)
+		switch {
+		case !ok:
+			return fmt.Errorf("item %s is not known to the archive", id)
+		case f.Status != item.Held:
+			return fmt.Errorf("item %s is %s: nothing to check", id, f.Status)
+		case f.Sound:
+			_, _ = fmt.Fprintf(out, "item %s (home %s): sound, %d files\n", id, f.Home, f.Checked)
+		default:
+			failed++
+			for _, fl := range f.Failures {
+				_, _ = fmt.Fprintf(out, "item %s (home %s): FAILED %s: %s\n", id, f.Home, fl.File, fl.Reason)
+			}
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d of %d items failed their fixity check", failed, len(ids))
+	}
+	return nil
 }
 
 // listenOn is the rule that lets several instances serve at once without
