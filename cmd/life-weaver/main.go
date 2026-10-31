@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 
 	"git.bytestone.uk/hum3/life-weaver/archive"
@@ -122,7 +123,8 @@ func serve(args []string) error {
 // fixity recomputes the checksums of every held item in the archive at
 // -archive, or of the items named, from the bags on disk, and reports
 // each on out: the monthly fixity run (#87). It fails when any item is
-// not sound, or an item named is not held.
+// not sound or wants renditions for a picture, or an item named is not
+// held.
 func fixity(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("fixity", flag.ExitOnError)
 	dir := fs.String("archive", defaultArchive(), "the archive (or a mirror of it)")
@@ -145,7 +147,7 @@ func fixity(args []string, out io.Writer) error {
 			ids = append(ids, id)
 		}
 	}
-	failed := 0
+	failed, wanting := 0, 0
 	for _, id := range ids {
 		f, ok := items.Fixity(id)
 		switch {
@@ -153,6 +155,9 @@ func fixity(args []string, out io.Writer) error {
 			return fmt.Errorf("item %s is not known to the archive", id)
 		case f.Status != item.Held:
 			return fmt.Errorf("item %s is %s: nothing to check", id, f.Status)
+		case f.Sound && len(f.Unrendered) > 0:
+			wanting++
+			_, _ = fmt.Fprintf(out, "item %s (home %s): sound, %d files; no renditions for %s\n", id, f.Home, f.Checked, strings.Join(f.Unrendered, ", "))
 		case f.Sound:
 			_, _ = fmt.Fprintf(out, "item %s (home %s): sound, %d files\n", id, f.Home, f.Checked)
 		default:
@@ -162,8 +167,13 @@ func fixity(args []string, out io.Writer) error {
 			}
 		}
 	}
-	if failed > 0 {
+	switch {
+	case failed > 0 && wanting > 0:
+		return fmt.Errorf("%d of %d items failed their fixity check, and %d want renditions", failed, len(ids), wanting)
+	case failed > 0:
 		return fmt.Errorf("%d of %d items failed their fixity check", failed, len(ids))
+	case wanting > 0:
+		return fmt.Errorf("%d of %d items want renditions: whole, but not shown until re-developed", wanting, len(ids))
 	}
 	return nil
 }

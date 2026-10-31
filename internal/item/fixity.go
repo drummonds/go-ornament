@@ -30,6 +30,10 @@ type Fixity struct {
 	Failures []Failure `json:"failures,omitempty"`
 	// Sound: held, and nothing wrong. A reserved id is not sound.
 	Sound bool `json:"sound"`
+	// Unrendered are the pictures in the payload no rendition's recipe
+	// names, in file order: whole, but not shown until re-developed. A
+	// want, not a fault; renditions are rebuilt, not preserved.
+	Unrendered []string `json:"unrendered,omitempty"`
 }
 
 // Failure is one thing wrong with a held bag.
@@ -64,6 +68,7 @@ func (it *Items) Fixity(id pid.ID) (Fixity, bool) {
 	}
 	f.Payload, f.Checked, f.Failures = audit(it.dir(f.Home, id), id, indexed)
 	f.Sound = len(f.Failures) == 0
+	f.Unrendered = unrendered(f.Payload, it.renditions(f.Home, id))
 	return f, true
 }
 
@@ -140,6 +145,29 @@ func audit(dir string, id pid.ID, indexed map[string]string) (payload map[string
 		fail("manifest-sha256.txt", changed)
 	}
 	return payload, checked, failures
+}
+
+// unrendered is each picture in payload that no recipe.yaml under the
+// item's renditions names as its master, in file order.
+func unrendered(payload map[string]string, renditions string) []string {
+	named := map[string]bool{}
+	_ = filepath.WalkDir(renditions, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "recipe.yaml" {
+			return nil
+		}
+		if master, err := recipeMaster(p); err == nil {
+			named[master] = true
+		}
+		return nil
+	})
+	var want []string
+	for file, sum := range payload {
+		if picture(file) && !named[sum] {
+			want = append(want, file)
+		}
+	}
+	sort.Strings(want)
+	return want
 }
 
 // hashFile is the sha256 of the file at path, in hex.

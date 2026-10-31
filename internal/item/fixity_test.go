@@ -12,7 +12,9 @@ import (
 // is whole is sound; a payload or tag file that hashes otherwise, a
 // listed file that is gone, a file under data/ the manifest does not
 // list, or a manifest that is not the one indexed, is each a failure
-// named by file. A reserved id has nothing to check and is not sound.
+// named by file. A picture no rendition's recipe names is reported as
+// unrendered, which is a want, not a fault: the master is whole. A
+// reserved id has nothing to check and is not sound.
 func TestFixityRecomputesAHeldItemsChecksums(t *testing.T) {
 	dir := root(t)
 	items := open(t, dir)
@@ -31,13 +33,13 @@ func TestFixityRecomputesAHeldItemsChecksums(t *testing.T) {
 		t.Errorf("payload %v, want the manifest as on disk", f.Payload)
 	}
 
-	bag := items.dir(0, id)
-	write(t, filepath.Join(bag, "data", "front.tif"), []byte("II*\x00bit rot"))
-	if err := os.Remove(filepath.Join(bag, "data", "back.tif")); err != nil {
+	bagDir := items.dir(0, id)
+	write(t, filepath.Join(bagDir, "data", "front.tif"), []byte("II*\x00bit rot"))
+	if err := os.Remove(filepath.Join(bagDir, "data", "back.tif")); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(bag, "data", "stray.jpg"), []byte("\xff\xd8"))
-	write(t, filepath.Join(bag, "bagit.txt"), []byte("BagIt-Version: 0.97\n"))
+	write(t, filepath.Join(bagDir, "data", "stray.jpg"), []byte("\xff\xd8"))
+	write(t, filepath.Join(bagDir, "bagit.txt"), []byte("BagIt-Version: 0.97\n"))
 	f, _ = items.Fixity(id)
 	want := []Failure{
 		{"bagit.txt", "sha256 does not match the manifest"},
@@ -56,10 +58,31 @@ func TestFixityRecomputesAHeldItemsChecksums(t *testing.T) {
 
 	// the manifest rewritten to match the damage: the index still knows
 	// what was deposited
-	write(t, filepath.Join(bag, "manifest-sha256.txt"), []byte(sum([]byte("II*\x00bit rot"))+"  data/front.tif\n"))
+	write(t, filepath.Join(bagDir, "manifest-sha256.txt"), []byte(sum([]byte("II*\x00bit rot"))+"  data/front.tif\n"))
 	f, _ = items.Fixity(id)
 	if f.Sound || len(f.Failures) == 0 || f.Failures[len(f.Failures)-1].File != "manifest-sha256.txt" {
 		t.Errorf("a rewritten manifest: %+v, want a failure on manifest-sha256.txt", f)
+	}
+
+	// every picture has a rendition naming it, or is reported wanting one
+	unrendered := reserve(t, items, 0)
+	if _, err := items.Deposit(unrendered, bytes.NewReader(bag(t, unrendered.String(), map[string][]byte{"front.tif": []byte("II*\x00another"), "back.tif": []byte("II*\x00its back"), "photo.yaml": photoTwo}))); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := items.Fixity(unrendered); len(f.Unrendered) != 0 {
+		t.Errorf("with its renditions: %v, want none unrendered", f.Unrendered)
+	}
+	if err := os.RemoveAll(filepath.Join(items.renditions(0, unrendered), recipe, "back")); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := items.Fixity(unrendered); len(f.Unrendered) != 1 || f.Unrendered[0] != "data/back.tif" || !f.Sound {
+		t.Errorf("the back's renditions gone: %+v, want data/back.tif unrendered, the bag still sound", f)
+	}
+	if err := os.RemoveAll(items.renditions(0, unrendered)); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := items.Fixity(unrendered); len(f.Unrendered) != 2 || f.Unrendered[0] != "data/back.tif" || f.Unrendered[1] != "data/front.tif" {
+		t.Errorf("no renditions at all: %v, want both pictures unrendered, in order", f.Unrendered)
 	}
 
 	reserved := reserve(t, items, 1)
@@ -70,8 +93,8 @@ func TestFixityRecomputesAHeldItemsChecksums(t *testing.T) {
 	if _, ok := items.Fixity(99); ok {
 		t.Error("an id never reserved has a fixity")
 	}
-	if held := items.Held(); len(held) != 1 || held[0] != id {
-		t.Errorf("Held() = %v, want [%s]", held, id)
+	if held := items.Held(); len(held) != 2 || held[0] != id || held[1] != unrendered {
+		t.Errorf("Held() = %v, want [%s %s]: the held ids, not the reserved one", held, id, unrendered)
 	}
 }
 

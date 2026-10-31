@@ -203,6 +203,8 @@ fault.
 | held | a file under `data/` the manifest does not list | `file: not in the manifest` |
 | held | the manifest rewritten since the service started | `manifest-sha256.txt: not the manifest indexed when the service started`, after the files' own failures |
 | held | `bag-info.txt` gone or naming another id | `bag-info.txt: …` |
+| held | a picture no `recipe.yaml` under its renditions names | `unrendered` lists it: whole, but not shown until re-developed (#90; #89 and bytestone-scan#126 re-develop it); the bag is still sound, and the command fails on it |
+| held | a picture no `recipe.yaml` under its renditions names | `unrendered` lists it: whole, but not shown until re-developed (#89, bytestone-scan#126); the bag is still sound, and the command fails on it |
 
 A fixity check reads every byte of the bag, so it is asked to verify,
 not to look up; the receipt stays the cheap call. bytestone-scan's

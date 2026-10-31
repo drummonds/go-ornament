@@ -11,6 +11,8 @@ import (
 	"testing"
 )
 
+func hashOf(b string) string { h := sha256.Sum256([]byte(b)); return hex.EncodeToString(h[:]) }
+
 // writeBag lays a held bag for item id on disk under person 0, the
 // payload data/<name> → bytes, manifests right.
 func writeBag(t *testing.T, root, id string, payload map[string]string) string {
@@ -52,16 +54,28 @@ func TestFixityAuditsEveryHeldItem(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := fixity([]string{"-archive", root}, &out); err != nil {
-		t.Fatalf("whole bags: %v\n%s", err, out.String())
+
+	// a picture no rendition names is a want, said and failed on, not a fault
+	if err := os.MkdirAll(filepath.Join(root, "people/0/00/renditions/0/3"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if want := "item 0 (home 0): sound, 5 files\nitem 1 (home 0): sound, 4 files\n"; out.String() != want {
-		t.Errorf("report:\n%s\nwant:\n%s", out.String(), want)
+	write(t, filepath.Join(root, "people/0/00/renditions/0/3/recipe.yaml"), []byte("version: 3\nmaster: "+hashOf("II*\x00one")+"\n"))
+	out.Reset()
+	err := fixity([]string{"-archive", root}, &out)
+	if err == nil || !strings.Contains(err.Error(), "1 of 2 items want renditions") {
+		t.Errorf("item 1 unrendered: %v, want 1 of 2 items want renditions", err)
 	}
+	if !strings.Contains(out.String(), "item 0 (home 0): sound, 5 files\n") || !strings.Contains(out.String(), "item 1 (home 0): sound, 4 files; no renditions for data/front.tif\n") {
+		t.Errorf("report:\n%s", out.String())
+	}
+	if err := os.MkdirAll(filepath.Join(root, "people/0/00/renditions/1/3"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(root, "people/0/00/renditions/1/3/recipe.yaml"), []byte("version: 3\nmaster: "+hashOf("II*\x00two")+"\n"))
 
 	write(t, filepath.Join(rotten, "data", "front.tif"), []byte("II*\x00rot"))
 	out.Reset()
-	err := fixity([]string{"-archive", root}, &out)
+	err = fixity([]string{"-archive", root}, &out)
 	if err == nil || !strings.Contains(err.Error(), "1 of 2 items") {
 		t.Errorf("a rotten master: %v, want 1 of 2 items failed", err)
 	}
