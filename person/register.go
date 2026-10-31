@@ -42,14 +42,25 @@ func Load(dir string) (*Register, error) {
 	if err != nil {
 		return nil, err
 	}
-	reg := &Register{byID: map[pid.ID]*Person{}}
+	var records []*Person
 	for _, path := range paths {
 		p, err := loadFile(dir, path)
 		if err != nil {
 			return nil, err
 		}
+		records = append(records, p)
+	}
+	return NewRegister(records)
+}
+
+// NewRegister is a register of records already in hand, each with its ID
+// set, checked as Load checks a directory: no id twice, and every parent
+// and spouse a record in the register. People is sorted by ID.
+func NewRegister(records []*Person) (*Register, error) {
+	reg := &Register{byID: map[pid.ID]*Person{}}
+	for _, p := range records {
 		if _, dup := reg.byID[p.ID]; dup {
-			return nil, fmt.Errorf("%s: duplicate id %s", path, p.ID)
+			return nil, fmt.Errorf("duplicate id %s", p.ID)
 		}
 		reg.byID[p.ID] = p
 		reg.People = append(reg.People, p)

@@ -227,3 +227,40 @@ func TestMarshalRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// NewRegister is a register of records already in hand (a synthetic
+// register for a test; a loader's), checked as Load checks a directory:
+// sorted by id, each parent and spouse a record, no id twice.
+func TestNewRegister(t *testing.T) {
+	reg, err := NewRegister([]*Person{
+		{ID: 2, Name: "C", Parents: []pid.ID{0}},
+		{ID: 0, Name: "A", Marriages: []Marriage{{Spouse: 1}}},
+		{ID: 1, Name: "B"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(reg.People); got != "0,1,2" {
+		t.Errorf("People = %s, want 0,1,2", got)
+	}
+	if p, ok := reg.Get(2); !ok || p.Name != "C" {
+		t.Errorf("Get(2) = %v, %v", p, ok)
+	}
+	if f := reg.Family(reg.People[0]); len(f.Children) != 1 || len(f.Spouses) != 1 {
+		t.Errorf("Family(0) = %+v, want a child and a spouse", f)
+	}
+	for _, c := range []struct {
+		name    string
+		records []*Person
+		want    string
+	}{
+		{"unknown parent", []*Person{{ID: 0, Name: "A", Parents: []pid.ID{7}}}, "parent 7"},
+		{"self parent", []*Person{{ID: 0, Name: "A", Parents: []pid.ID{0}}}, "parent"},
+		{"unknown spouse", []*Person{{ID: 0, Name: "A", Marriages: []Marriage{{Spouse: 9}}}}, "spouse 9"},
+		{"duplicate id", []*Person{{ID: 0, Name: "A"}, {ID: 0, Name: "B"}}, "duplicate id 0"},
+	} {
+		if _, err := NewRegister(c.records); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: NewRegister() error = %v, want one mentioning %q", c.name, err, c.want)
+		}
+	}
+}
