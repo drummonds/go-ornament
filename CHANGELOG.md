@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-10-31
+
+- `GET /items/{item}/fixity` and `life-weaver fixity [-archive DIR] [ITEM ...]` recompute a held item's checksums from the bag on disk, every byte read, and report every fault by file: a payload or tag file hashing otherwise, a listed file gone, a file under `data/` unlisted, or the manifest rewritten since the service started; the command, `task fixity`, is the monthly fixity run over every held item, or the items named, failing on any fault. The receipt stays the cheap call for looking up; the fixity is for verifying, as bytestone-scan does for a completed scan
+
+### Added
+
+- `GET /items/{item}/fixity` and `life-weaver fixity [-archive DIR] [ITEM ...]` recompute a held item's checksums from the bag on disk, every byte read, and report every fault by file: a payload or tag file hashing otherwise, a listed file gone, a file under `data/` unlisted, or the manifest rewritten since the service started; the command, `task fixity`, is the monthly fixity run over every held item, or the items named, failing on any fault. The receipt stays the cheap call for looking up; the fixity is for verifying, as bytestone-scan does for a completed scan (#87)
+
 ## [0.17.0] - 2026-10-31
 
 - Story 009, proposed: floral margins on the front page, florilegium's procedurally drawn stems, leaves and flowers (Kevin Raymond, MIT) ported to Go and written by the build as `site/margin.svg` in the site's link ink, down both sides of the front page on wide screens, in light and dark; the story weighs the port against a rendered picture and drawing in wasm, and leaves the seed (the day, or the featured life) open
