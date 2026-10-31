@@ -1,7 +1,7 @@
-# 008 — Search performance: a gate and a ladder (#TBD)
+# 008 — Search performance: a gate and a ladder (#80)
 
 **Status:** built
-**Roadmap:** towards #10 (search and an index by name, place and year)
+**Roadmap:** #81 (search past 45,000 people), towards #10 (search and an index by name, place and year)
 and #7 (records in Postgres)
 
 ## Why
@@ -62,8 +62,10 @@ What this says about the next story: folding once at load would remove
 the 14 allocations and most of the time, and leave a scan that is still
 linear; an index by `names.Key`, which the site already ships as shards,
 would make the cost that of one shard; and a database index (#7) is the
-same key in a column. Which of these, and at what rung, is that story's
-decision, made against this table.
+same key in a column. `research/search-scaling.md` measures where the
+time goes and what each remedy buys (folding once: 34 ns a person, under
+budget to some three million). Which remedy, and at what rung, is that
+story's decision, made against those tables.
 
 ## What changes
 
