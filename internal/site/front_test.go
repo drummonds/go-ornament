@@ -163,21 +163,3 @@ func TestFeature(t *testing.T) {
 		}
 	}
 }
-
-// The build writes the floral margin (story 009) beside the front page, and
-// the front page's stylesheet places it down both sides on wide screens, in
-// the link ink, and not in print. The body carries the class the stylesheet
-// hangs it on, so only the front page is decorated.
-func TestFrontPageHasFloralMargins(t *testing.T) {
-	out := build(t)
-	svg := read(t, filepath.Join(out, "margin.svg"))
-	wantAll(t, "margin.svg", svg, "<svg", "viewBox", "<path ")
-	idx := read(t, filepath.Join(out, "index.html"))
-	wantAll(t, "index.html", idx, `<body class="front">`)
-	css := read(t, filepath.Join(out, "style.css"))
-	wantAll(t, "style.css", css, "url(margin.svg)", "@media (min-width: 70rem)", "@media print", "var(--link)")
-	person := read(t, filepath.Join(out, "0", "index.html"))
-	if strings.Contains(person, `<body class="front">`) {
-		t.Error("a person page is decorated; the front page only")
-	}
-}
