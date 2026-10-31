@@ -1,9 +1,0 @@
-name: Geraldine Example
-short: Geraldine
-born:
-  date: 1860-07-01
-died:
-  date: 1942-01-30
-marriages:
-  - spouse: 1
-    date: 1884-06-12

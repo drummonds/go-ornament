@@ -1,5 +1,0 @@
-Bagging-Date: 2026-10-24
-External-Identifier: 1
-External-Description: Megginch, the lawn
-Bytestone-Batch: 20261024-1
-Payload-Oxum: 200.3

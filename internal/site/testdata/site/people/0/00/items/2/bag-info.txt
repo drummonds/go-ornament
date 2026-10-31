@@ -1,5 +1,0 @@
-Bagging-Date: 2026-10-24
-External-Identifier: 2
-External-Description: No renditions yet
-Bytestone-Batch: 20261024-1
-Payload-Oxum: 139.3

@@ -1,5 +1,0 @@
-Bagging-Date: 2026-10-24
-External-Identifier: 0
-External-Description: Four wardens at the railings
-Bytestone-Batch: 20261024-1
-Payload-Oxum: 232.3

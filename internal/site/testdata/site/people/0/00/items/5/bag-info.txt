@@ -1,4 +1,0 @@
-Bagging-Date: 2026-10-27
-External-Identifier: 5
-Bytestone-Batch: 20261027-1
-Payload-Oxum: 474.2
