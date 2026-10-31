@@ -142,6 +142,7 @@ task person:push ID=0  # one person entire
 task serve             # the archive service's API over the mirror (below)
 task preview           # preview site/ locally
 task check             # fmt, vet, lint, test
+task perf              # the search ladder: GET /people?q= at each scale of register
 ```
 
 Edit a record in the mirror, then `task archive:push` or `person:push`.
@@ -197,6 +198,11 @@ A receipt is `{"item", "home", "status", "kind", "payload": {"data/front.tif": "
 makes a page), and absent while the id is only reserved. A bag holding
 both records is refused.
 The scanner closes a batch once every photo's receipt says `held`.
+
+`GET /people?q=` scans the register, about 2 µs a person, so it answers
+within its budget of 100 ms to some 45,000 people; a release's tests gate
+on 10,000, and `task perf` measures the rungs up to a million
+(story 008).
 
 ## Links
 

@@ -41,6 +41,10 @@ tasks:
       - task: vet
       - task: lint
       - task: test
+  perf:
+    desc: 'The search ladder: GET /people?q= at each scale of register (docs/stories/008-search-performance.md)'
+    cmds:
+      - go test -run '^$' -bench Search -benchmem ./internal/archive/
 
   archive:pull:
     desc: Mirror the archive from the NAS (archive.yaml, records and files; not items or renditions), the NAS winning
