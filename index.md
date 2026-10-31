@@ -7,6 +7,8 @@ life history for each person, one page each.
   the record format, vocabulary, usage.
 - [The bytestone archive](archive.html) — the primary store on the
   NAS: endpoint, layout, flow, stages.
+- [Research](https://git.bytestone.uk/hum3/life-weaver/src/branch/main/research)
+  — measurements behind the design: how far the service's search scales.
 - [Roadmap](https://git.bytestone.uk/hum3/life-weaver/src/branch/main/ROADMAP.md)
 - [Changelog](https://git.bytestone.uk/hum3/life-weaver/src/branch/main/CHANGELOG.md)
 - [Source](https://git.bytestone.uk/hum3/life-weaver)

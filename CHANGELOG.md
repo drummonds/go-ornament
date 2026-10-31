@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-10-31
+
+- Search performance: a release gate, `TestSearchAnswersWithinBudget`, that `go test` runs with the rest (`GET /people?q=` over 10,000 synthetic people answers every shape of query within 100 ms), and a ladder, `task perf`, that measures the same queries at 1,000 to 1,000,000 people; the ladder shows the scan linear at 2.2 µs a person, the budget passed near 45,000 and a million taking 2.2 s, and `research/search-scaling.md` finds the time in folding each name per query (folded once at load the scan would cost 34 ns a person, under budget to some three million) — roadmap #81. `person.NewRegister` builds a register from records in hand, checked as `Load` checks a directory
+
+### Added
+
+- Search performance: a release gate, `TestSearchAnswersWithinBudget`, that `go test` runs with the rest (`GET /people?q=` over 10,000 synthetic people answers every shape of query within 100 ms), and a ladder, `task perf`, that measures the same queries at 1,000 to 1,000,000 people; the ladder shows the scan linear at 2.2 µs a person, the budget passed near 45,000 and a million taking 2.2 s, and `research/search-scaling.md` finds the time in folding each name per query (folded once at load the scan would cost 34 ns a person, under budget to some three million) — roadmap #81. `person.NewRegister` builds a register from records in hand, checked as `Load` checks a directory (#80)
+
 ## [0.15.0] - 2026-10-28
 
 - The front page opens with a featured life (the best-recorded person, Victoria Drummond on production, else the best-connected) and their family drawn as a tree a generation a row, the count of lives, a slogan and a search box; choosing a match opens the kinship overlay, Go compiled to wasm in the browser, which draws the shortest chain of parents, children and spouses from that person to the featured life. Towards #6, #10 and #16; Search over folded names: `names`, a public package, folds a name to its search form (case, marks, undecomposable letters, Han characters as words, Arabic alef forms, punctuation) and matches a query to it by word prefix; `GET /people?q=` and the front page's search (`kinship.wasm`) both use it, and the site ships the index as shards by two-rune prefix, `names/<key>.json`, fetched one per query. Towards #10

@@ -24,6 +24,7 @@ From a handful of YAML files to many lives.
 - #8 ID allocation: next free number, reserved ranges, redirects for merged records
 - #9 Build only the pages whose records changed
 - #10 Search and an index by name, place and year
+- #81 Search past 45,000 people: names folded once at load (a scan to ~3M), then an index by key or a database column of the folded words (research/search-scaling.md)
 
 ## Archive
 
