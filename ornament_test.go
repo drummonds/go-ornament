@@ -1,0 +1,90 @@
+package ornament
+
+import (
+	"bytes"
+	"encoding/xml"
+	"strings"
+	"testing"
+)
+
+// The same seed draws the same ornament, byte for byte: the build is
+// reproducible and a fixture can pin it.
+func TestMarginIsDeterministic(t *testing.T) {
+	if !bytes.Equal(Margin(7), Margin(7)) {
+		t.Error("two drawings from seed 7 differ")
+	}
+}
+
+// A different seed draws a different ornament of the same kind.
+func TestMarginVariesWithSeed(t *testing.T) {
+	a, b := Margin(7), Margin(8)
+	if bytes.Equal(a, b) {
+		t.Error("seeds 7 and 8 draw the same ornament")
+	}
+	if ratio := float64(len(a)) / float64(len(b)); ratio < 0.5 || ratio > 2 {
+		t.Errorf("seed 7 is %d bytes and seed 8 %d: not the same kind of drawing", len(a), len(b))
+	}
+}
+
+// svgDoc is as much of the SVG as the tests read.
+type svgDoc struct {
+	XMLName xml.Name `xml:"svg"`
+	NS      string   `xml:"xmlns,attr"`
+	ViewBox string   `xml:"viewBox,attr"`
+}
+
+// The drawing is well-formed SVG with a viewBox, so CSS can size it, and it
+// is a drawing of some substance: hundreds of paths, not a placeholder.
+func TestMarginIsSVG(t *testing.T) {
+	svg := Margin(1)
+	var doc svgDoc
+	if err := xml.Unmarshal(svg, &doc); err != nil {
+		t.Fatalf("not well-formed: %v", err)
+	}
+	if doc.NS != "http://www.w3.org/2000/svg" {
+		t.Errorf("xmlns %q", doc.NS)
+	}
+	if doc.ViewBox == "" {
+		t.Error("no viewBox")
+	}
+	if n := bytes.Count(svg, []byte("<path ")); n < 200 {
+		t.Errorf("%d paths, want hundreds", n)
+	}
+	if len(svg) > 600<<10 {
+		t.Errorf("%d bytes: too heavy for a decoration", len(svg))
+	}
+}
+
+// One ink: every mark is in currentColor, in tones by opacity, or a lift
+// (black, which the page's luminance mask reads as less ink). So the page
+// colours the drawing, in light and dark alike.
+func TestMarginIsDrawnInOneInk(t *testing.T) {
+	dec := xml.NewDecoder(bytes.NewReader(Margin(3)))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		el, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		for _, a := range el.Attr {
+			if a.Name.Local != "fill" && a.Name.Local != "stroke" {
+				continue
+			}
+			switch a.Value {
+			case "currentColor", "#000", "none":
+			default:
+				t.Fatalf("<%s %s=%q>: not the ink", el.Name.Local, a.Name.Local, a.Value)
+			}
+		}
+	}
+}
+
+// The notice travels with the port.
+func TestMarginCarriesTheLicence(t *testing.T) {
+	if !strings.Contains(string(Margin(1)), "Kevin Raymond") {
+		t.Error("the drawing does not credit florilegium")
+	}
+}
