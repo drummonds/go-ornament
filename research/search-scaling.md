@@ -62,6 +62,46 @@ scales, in memory while the register fits there and in the database
 after; folding once at load is the step that buys the next two orders
 of magnitude for a day's work.
 
+## The index at twenty billion
+
+What an in-memory index would have to hold at the aim, measured at a
+million synthetic names (`index.Shards` and three leaner layouts built
+over the same entries, heap measured after a collection) and scaled
+linearly; the last two rows are reasoned from the ones above, not
+measured:
+
+| What is held in memory | Per person | At 20 billion |
+|---|---:|---:|
+| The search fields alone (id, name, short, years) | 101 B | 2.0 TB |
+| Today's shards (`index.Shards`: each entry copied under every key, 3.5 keys a person) | 360 B | 7.2 TB |
+| Folded words plus id, the fold-once scan | 117 B | 2.3 TB |
+| Posting lists only, key to 8-byte ids | 30 B | 0.6 TB |
+| Posting lists with 5-byte ids (20 billion fits in 35 bits) | ~18 B | ~0.36 TB |
+| Posting lists delta-coded per word, plus a trie of the distinct words | ~8–11 B | ~0.15–0.22 TB |
+
+So the index proper is 200 to 600 GB, and only in the shape search
+engines use: a vocabulary of distinct folded words (tens of millions at
+most, a few gigabytes as a trie or finite-state transducer) and under
+each word a sorted, compressed list of person ids, about 3.6 postings a
+person. The names a result shows stay out of memory, in the record
+store or the database, about 2 TB. Anything that copies entries per key
+(the site's shards) or keeps the folded words per person (the fold-once
+scan) lands at 2 to 7 TB and is out of reach of one machine; posting
+lists fit one large server (512 GB to 1 TB) or a handful of ordinary
+ones sharded by word.
+
+Two caveats. The synthetic names draw on thirty given names and thirty
+surnames, so they make only 51 keys and the largest shard holds 24% of
+everyone; real names spread over thousands of keys, the largest perhaps
+1 to 3%. And memory stops being the problem before the aim: a two-letter
+query over twenty billion names has hundreds of millions of candidates,
+so ranking and paging the answer becomes the story.
+
+Fifty thousand is easy, then: fold once at load. The route to twenty
+billion is a research proposal of its own, and not yet urgent: the
+largest collaborative tree today, Geni's, holds some 200 million, and
+`research/lives-diary.md` records how far along we are.
+
 ## What was not measured
 
 - Load time and memory of the register itself at scale (`person.Load`
