@@ -1,6 +1,6 @@
 # 010 — Fixity: an item's checksums recomputed from disk (#87)
 
-**Status:** in progress
+**Status:** done (v0.18.0); #90 adds `unrendered`
 **Roadmap:** #25 — the monthly fixity run; companion to bytestone-scan #118
 
 ## Why
@@ -28,7 +28,9 @@ The table in docs/archive.md, *Fixity*.
 ## Out of scope
 
 Repairing a bag: the archive reports, the depositor decides. Fixity of
-renditions, which are rebuilt, not preserved. An archive-wide endpoint:
+renditions, which are rebuilt, not preserved; but a picture no rendition
+names is reported as `unrendered` (#90), and re-developing it is #89
+(the service takes renditions for a held item) with bytestone-scan#126. An archive-wide endpoint:
 a terabyte is not an HTTP call; the command runs where the tree is.
 
 ## Done when
