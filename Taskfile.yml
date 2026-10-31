@@ -96,6 +96,10 @@ tasks:
     desc: Run the archive service's API over the archive (BYTESTONE_ARCHIVE, BYTESTONE_ADDR from .env)
     cmds:
       - go run ./cmd/life-weaver serve -archive {{.MIRROR}} {{.ADDR}}
+  fixity:
+    desc: 'Recompute every held item''s checksums from the archive on disk (the monthly fixity run): task fixity, or task fixity -- ITEM ...'
+    cmds:
+      - go run ./cmd/life-weaver fixity -archive {{.MIRROR}} {{.CLI_ARGS}}
   preview:
     desc: Serve site/ locally for preview
     cmds:

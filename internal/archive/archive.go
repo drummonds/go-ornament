@@ -60,6 +60,7 @@ const MaxPage = 1000
 //	                          renditions/<recipe>/: 201 held, 200 if held already with the same checksums;
 //	                          400 a bad bag, or a Refusal (renditions); 404 not reserved; 409 a Refusal
 //	GET /items/{item}         the receipt: reserved, or held with the bag's manifest
+//	GET /items/{item}/fixity  the item's checksums recomputed from disk: sound, or every failure by file (#87)
 //	GET /version              {"version": ...}: the life-weaver release serving
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -70,6 +71,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /people/{id}/items", s.reserve)
 	mux.HandleFunc("PUT /items/{item}", s.deposit)
 	mux.HandleFunc("GET /items/{item}", s.item)
+	mux.HandleFunc("GET /items/{item}/fixity", s.fixity)
 	return mux
 }
 
@@ -200,6 +202,22 @@ func (s *Service) item(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, receipt)
+}
+
+// fixity recomputes the item's checksums from the bag on disk, which
+// reads every byte of it: a client asks it to verify, not to look up.
+func (s *Service) fixity(w http.ResponseWriter, r *http.Request) {
+	id, err := pid.Parse(r.PathValue("item"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	f, ok := s.items.Fixity(id)
+	if !ok {
+		http.Error(w, "no item "+id.String(), http.StatusNotFound)
+		return
+	}
+	writeJSON(w, f)
 }
 
 func (s *Service) people(w http.ResponseWriter, r *http.Request) {

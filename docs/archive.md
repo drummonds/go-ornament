@@ -181,6 +181,33 @@ any picture does.
 sitting, which is near but not byte-identical, is the second slice of
 #33: a difference hash of the thumbnail.
 
+## Fixity
+
+The receipt answers from the index the service read at start: what the
+manifest said. `GET /items/{item}/fixity` and `life-weaver fixity` read
+the bag again (#87): `bag-info.txt` names the item, every file the tag
+manifest and the payload manifest list hashes as listed, nothing under
+`data/` is unlisted, and the payload manifest is the one indexed. Every
+failure is reported, by file, in file order with the manifest's own
+last. The command is the monthly fixity run the format statement
+promises: every held item, or those named, one line each, failing on any
+fault.
+
+| Item | Bag on disk | Answer |
+|---|---|---|
+| never given out | | `404`; the command fails |
+| reserved | nothing | `status: reserved`, nothing checked, not sound; the command refuses it |
+| held | whole | sound, `checked` the payload and tag files hashed |
+| held | a payload or tag file hashing otherwise | `file: sha256 does not match the manifest` |
+| held | a listed file gone | `file: in the manifest but not the bag` |
+| held | a file under `data/` the manifest does not list | `file: not in the manifest` |
+| held | the manifest rewritten since the service started | `manifest-sha256.txt: not the manifest indexed when the service started`, after the files' own failures |
+| held | `bag-info.txt` gone or naming another id | `bag-info.txt: …` |
+
+A fixity check reads every byte of the bag, so it is asked to verify,
+not to look up; the receipt stays the cheap call. bytestone-scan's
+*Verify against the archive* asks it for each photo of a completed scan.
+
 ## Decisions
 
 | Choice | Taken | Alternative | Why |
