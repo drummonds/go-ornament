@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-10-31
+
+- Story 009, proposed: floral margins on the front page, florilegium's procedurally drawn stems, leaves and flowers (Kevin Raymond, MIT) ported to Go and written by the build as `site/margin.svg` in the site's link ink, down both sides of the front page on wide screens, in light and dark; the story weighs the port against a rendered picture and drawing in wasm, and leaves the seed (the day, or the featured life) open
+
+### Added
+
+- Story 009, proposed: floral margins on the front page, florilegium's procedurally drawn stems, leaves and flowers (Kevin Raymond, MIT) ported to Go and written by the build as `site/margin.svg` in the site's link ink, down both sides of the front page on wide screens, in light and dark; the story weighs the port against a rendered picture and drawing in wasm, and leaves the seed (the day, or the featured life) open (#82)
+
 ## [0.16.0] - 2026-10-31
 
 - Search performance: a release gate, `TestSearchAnswersWithinBudget`, that `go test` runs with the rest (`GET /people?q=` over 10,000 synthetic people answers every shape of query within 100 ms), and a ladder, `task perf`, that measures the same queries at 1,000 to 1,000,000 people; the ladder shows the scan linear at 2.2 µs a person, the budget passed near 45,000 and a million taking 2.2 s, and `research/search-scaling.md` finds the time in folding each name per query (folded once at load the scan would cost 34 ns a person, under budget to some three million) — roadmap #81. `person.NewRegister` builds a register from records in hand, checked as `Load` checks a directory
