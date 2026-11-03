@@ -1,0 +1,50 @@
+package ornament
+
+import (
+	"bytes"
+	"encoding/xml"
+	"strings"
+	"testing"
+)
+
+func vine() Vine {
+	return Vine{Width: 10, Height: 8,
+		Stems:  []Stem{{Pts: []Pt{{5, 1}, {5, 3}, {3, 5}}, W0: 0.07, W1: 0.03}, {Pts: []Pt{{3, 5}, {7, 5}}, W0: 0.03, W1: 0.03}},
+		Motifs: []Motif{{"flower", 5, 1, 90, 1.2}, {"leaf", 3, 5, 60, 1.0}, {"bud", 7, 5, 270, 0.6}, {"sprig", 5, 3, 90, 1.0}, {"blossoms", 7, 1, 90, 0.6}}}
+}
+
+// The same vine and seed draw the same bytes; another seed grows it differently.
+func TestGrowIsDeterministic(t *testing.T) {
+	if !bytes.Equal(Grow(vine(), 3), Grow(vine(), 3)) {
+		t.Error("the same vine and seed drew differently")
+	}
+	if bytes.Equal(Grow(vine(), 3), Grow(vine(), 4)) {
+		t.Error("seeds 3 and 4 drew the same vine")
+	}
+}
+
+// The drawing is well-formed SVG of the page's size, in the same mask as
+// the margin: white ink, with stems and motifs on it. A kind the flora
+// lacks is left out, not an error.
+func TestGrowIsSVGOfTheVine(t *testing.T) {
+	svg := Grow(vine(), 1)
+	var doc svgDoc
+	if err := xml.Unmarshal(svg, &doc); err != nil {
+		t.Fatalf("not well-formed: %v", err)
+	}
+	if doc.ViewBox != "0 0 100 80" {
+		t.Errorf("viewBox = %q, want 0 0 100 80 (mm)", doc.ViewBox)
+	}
+	if !strings.Contains(string(svg), `style="color:#fff"`) {
+		t.Error("not in the margin's white ink")
+	}
+	bare := Grow(Vine{Width: 10, Height: 8}, 1)
+	if len(svg) < 2*len(bare) {
+		t.Errorf("a vine of five motifs is %d bytes against %d empty: nothing grew", len(svg), len(bare))
+	}
+	odd := vine()
+	odd.Motifs = append(odd.Motifs, Motif{Kind: "cabbage", X: 1, Y: 1, Angle: 90, Size: 1})
+	if !bytes.Equal(Grow(odd, 1), svg) {
+		t.Error("an unknown kind changed the drawing")
+	}
+}
