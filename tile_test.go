@@ -101,3 +101,29 @@ func assertOneInk(t *testing.T, svg []byte) {
 		}
 	}
 }
+
+// The frame is the tile without its centre (story 207): the set's four
+// corners, as every tile has them, and nothing else.
+func TestFrameIsTheTilesCornersAndNoCentre(t *testing.T) {
+	frame := Frame()
+	if !bytes.Equal(frame, Frame()) {
+		t.Error("two frames differ")
+	}
+	cf, ct := groups(t, frame, "corner"), groups(t, Tile(5), "corner")
+	if len(cf) != 4 {
+		t.Fatalf("%d corner groups, want 4", len(cf))
+	}
+	for i := range cf {
+		if cf[i] != ct[i] {
+			t.Errorf("corner %d is not the tile's", i)
+		}
+	}
+	if c := groups(t, frame, "centre"); len(c) != 0 {
+		t.Errorf("%d centre groups, want none", len(c))
+	}
+	var doc svgDoc
+	if err := xml.Unmarshal(frame, &doc); err != nil {
+		t.Fatalf("not well-formed: %v", err)
+	}
+	assertOneInk(t, frame)
+}

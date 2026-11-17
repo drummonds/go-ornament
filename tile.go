@@ -13,6 +13,33 @@ var tileCentres = []string{"flower", "lily", "blossoms", "sprig", "bud", "bells"
 // Tile draws the tile for seed: the same seed draws the same bytes, and
 // every seed the same corners.
 func Tile(seed uint32) []byte {
+	c := frame()
+
+	r := newRNG(seed*7919 + 17)
+	m := motifs[tileCentres[r.int(0, len(tileCentres)-1)]]
+	size := r.rangef(1.3, 1.6)
+	c.put(`<g class="centre">`)
+	c.push()
+	c.translate(tileSide/2, tileSide/2-m.off(size)*0.5)
+	if m.hang {
+		c.translate(0, 0.45*size)
+	}
+	m.draw(c, r.fork(), size)
+	c.pop()
+	c.put("</g>")
+
+	return c.svg(tileSide)
+}
+
+// Frame draws the tile without its centre (story 207): the square with
+// the set's quarter-flower at each corner, the same bytes every time.
+func Frame() []byte {
+	return frame().svg(tileSide)
+}
+
+// frame is a tile's canvas with the corners drawn: the set's, from a
+// fixed seed, each clipped to the square.
+func frame() *canvas {
 	c := newCanvas(tileSide)
 	c.layer(lyBloom)
 
@@ -32,19 +59,5 @@ func Tile(seed uint32) []byte {
 		c.unclip()
 		c.put("</g>")
 	}
-
-	r := newRNG(seed*7919 + 17)
-	m := motifs[tileCentres[r.int(0, len(tileCentres)-1)]]
-	size := r.rangef(1.3, 1.6)
-	c.put(`<g class="centre">`)
-	c.push()
-	c.translate(tileSide/2, tileSide/2-m.off(size)*0.5)
-	if m.hang {
-		c.translate(0, 0.45*size)
-	}
-	m.draw(c, r.fork(), size)
-	c.pop()
-	c.put("</g>")
-
-	return c.svg(tileSide)
+	return c
 }
