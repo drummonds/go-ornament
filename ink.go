@@ -439,8 +439,13 @@ func (c *canvas) take() string {
 
 func (c *canvas) put(s string) { c.layers[c.cur] = append(c.layers[c.cur], s) }
 
+// opacity formats an opacity to a hundredth, without its leading nought.
 func opacity(v float64) string {
-	return strings.TrimPrefix(strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64), "0")
+	s := strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64)
+	if s == "0" {
+		return s // not "": SVG reads an empty opacity as opaque
+	}
+	return strings.TrimPrefix(s, "0")
 }
 
 // fill paints the current path in ink (the group's currentColor) at opacity op.
@@ -458,6 +463,19 @@ func (c *canvas) lift_(op float64) {
 func (c *canvas) stroke(w, op float64) {
 	c.put(fmt.Sprintf(`<path fill="none" stroke="currentColor" stroke-width="%s" stroke-opacity="%s" d="%s"/>`,
 		num(w*mmPerBP*10), opacity(op), c.take()))
+}
+
+// liftStroke paints the current path as a line w big points wide lifted
+// out of the ink: a halo of paper.
+func (c *canvas) liftStroke(w, op float64) {
+	c.put(fmt.Sprintf(`<path fill="none" stroke="#000" stroke-width="%s" stroke-opacity="%s" d="%s"/>`,
+		num(w*mmPerBP*10), opacity(op), c.take()))
+}
+
+// liftShape lifts the ink under a shape, so what is painted in it next is
+// its own tone and nothing beneath shows through.
+func (c *canvas) liftShape(id string, op float64) {
+	c.put(fmt.Sprintf(`<use href="#%s" fill="#000" fill-opacity="%s"/>`, id, opacity(op)))
 }
 
 // define keeps the current path as a shape to paint more than once: an
