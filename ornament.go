@@ -159,6 +159,15 @@ func at(pts []pt, f float64) (p, tangent pt) {
 	return pts[n-1], pt{tx, ty}
 }
 
+// branchWidth is the base and tip width of a branch leaving st at the
+// fraction f of its length: florilegium's 0.035 cm, or the stem's own
+// width there where the stem has tapered below it, since a branch is never
+// thicker than the stem it grows from (story 219); the tip in proportion.
+func branchWidth(st stemSpec, f float64) (w0, w1 float64) {
+	w0 = math.Min(0.035, lerp(st.w0, st.w1, f))
+	return w0, w0 * 0.4
+}
+
 // Margin draws the ornament for seed: the same seed draws the same bytes.
 func Margin(seed uint32) []byte {
 	c := newCanvas(height)
@@ -251,8 +260,9 @@ func Margin(seed uint32) []byte {
 			axis = pt{dx, -0.3}
 		}
 		bpts := branchPath(jit, s, t, o, axis)
+		w0, w1 := branchWidth(stems[b.stem], b.at)
 		c.layer(lyStem)
-		c.stem(bpts, 0.035, 0.014)
+		c.stem(bpts, w0, w1)
 		if math.Hypot(o.x-s.x, o.y-s.y) > 1.0 {
 			i := int(float64(len(bpts)) * 0.4)
 			p, q := bpts[i], bpts[i+1]

@@ -88,3 +88,19 @@ func TestMarginCarriesTheLicence(t *testing.T) {
 		t.Error("the drawing does not credit florilegium")
 	}
 }
+
+// A branch leaves its stem no wider than the stem is there, and narrows
+// to its motif (story 219).
+func TestABranchIsNoWiderThanItsStem(t *testing.T) {
+	for _, b := range branches {
+		st := stems[b.stem]
+		parent := lerp(st.w0, st.w1, b.at)
+		w0, w1 := branchWidth(st, b.at)
+		if w0 > parent {
+			t.Errorf("the %s's branch leaves stem %d at %.2f %g cm wide; the stem is %g there", b.motif, b.stem, b.at, w0, parent)
+		}
+		if w1 >= w0 {
+			t.Errorf("the %s's branch does not narrow: %g to %g", b.motif, w0, w1)
+		}
+	}
+}
