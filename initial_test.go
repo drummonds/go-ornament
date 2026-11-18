@@ -55,8 +55,11 @@ func TestInitialNeedsAnOutline(t *testing.T) {
 // well formed, every mark the ink or a lift so the page can colour it, with
 // the port's notice.
 func TestInitialIsTwoMasks(t *testing.T) {
-	for _, letter := range "AOTÉ" {
-		ink, second, _ := Initial(letter, 7)
+	for _, letter := range "AZÉØÞ" {
+		ink, second, ok := Initial(letter, 7)
+		if !ok {
+			t.Fatalf("no initial for %q", letter)
+		}
 		for name, svg := range map[string][]byte{"ink": ink, "second": second} {
 			if !strings.Contains(string(svg), `viewBox="0 0 40 40"`) {
 				t.Errorf("%q %s: not a tile 40 mm square", letter, name)
@@ -167,13 +170,38 @@ func TestInitialLettersAreOneSizeAndCentred(t *testing.T) {
 	if math.Abs(a0-y0) > 1e-9 || a1 <= y1 {
 		t.Errorf("É stands from %.3f to %.3f; E from %.3f to %.3f: want the same foot and the accent above", a0, a1, y0, y1)
 	}
-	for _, letter := range "ÆŒWMQÅ" { // the wide, the tailed and the tall: all inside the frame
+	// the wide, the tailed and the tall all stand inside the frame: a letter
+	// whose accents or tail would pass it is moved, at its size
+	m := 0.07 * S
+	for _, letter := range "ÆŒWMQÅǗǺẤẾỖĢȘŅ" {
 		x0, y0, x1, y1 := bounds(weave(letter, 1))
-		if m := 0.07 * S; x0 < m || y0 < m || x1 > S-m || y1 > S-m {
+		if x0 < m-1e-9 || y0 < m-1e-9 || x1 > S-m+1e-9 || y1 > S-m+1e-9 {
 			t.Errorf("%q reaches %.2f,%.2f to %.2f,%.2f: outside the frame", letter, x0, y0, x1, y1)
 		}
-		if w := x1 - x0; w > 0.8*S+1e-9 {
-			t.Errorf("%q is %.2f wide, more than four fifths of the tile", letter, w)
+	}
+	_, u0, _, u1 := bounds(weave('U', 1))
+	_, v0, _, v1 := bounds(weave('Ǘ', 1))
+	if v0 >= u0 || v1 > S-m+1e-9 || math.Abs((v1-v0)-(u1-u0)) < 0.1 {
+		t.Errorf("Ǘ stands from %.3f to %.3f and U from %.3f to %.3f: want it lowered to fit, its accents kept", v0, v1, u0, u1)
+	}
+}
+
+// seat moves a letter's span to stand between the frame's edges, as little
+// as will do, and says when it is too long to.
+func TestSeat(t *testing.T) {
+	for _, c := range []struct {
+		lo, hi, from, to float64
+		shift            float64
+		ok               bool
+	}{
+		{1, 3, 0.28, 3.72, 0, true},           // inside: left alone
+		{0.23, 3, 0.28, 3.72, 0.05, true},     // a tail below: raised
+		{1.02, 4.07, 0.28, 3.72, -0.35, true}, // accents above: lowered
+		{0.1, 3.9, 0.28, 3.72, 0, false},      // longer than the frame: no seat
+	} {
+		shift, ok := seat(c.lo, c.hi, c.from, c.to)
+		if ok != c.ok || (ok && math.Abs(shift-c.shift) > 1e-9) {
+			t.Errorf("seat(%g, %g, %g, %g) = %g, %v; want %g, %v", c.lo, c.hi, c.from, c.to, shift, ok, c.shift, c.ok)
 		}
 	}
 }

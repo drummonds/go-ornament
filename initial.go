@@ -51,12 +51,27 @@ type outlineOp struct {
 // wide as letterWidth of the tile, so the capitals stand the same height
 // whatever their width. A letter is centred across the tile by its own
 // outline and stands on a common baseline, the capitals' height centred up
-// the tile, an accent rising above and a tail hanging below. One wider than
-// widest of the tile (an Æ, a W in some faces) is drawn smaller to fit.
+// the tile, an accent rising above and a tail hanging below. One whose
+// accents or tail would pass the frame is moved to stand inside it, at its
+// size; one longer than the frame has no initial.
 const (
 	letterWidth = 0.7
-	widest      = 0.8
+	frameInset  = 0.07 // of the tile: the frame the letter stands inside
 )
+
+// seat is how far to move a span from lo to hi so that it lies between
+// from and to, as little as will do; false when it is longer than that.
+func seat(lo, hi, from, to float64) (shift float64, ok bool) {
+	switch {
+	case hi-lo > to-from:
+		return 0, false
+	case lo < from:
+		return from - lo, true
+	case hi > to:
+		return to - hi, true
+	}
+	return 0, true
+}
 
 // em is the M's width and height in font units: the measure of every letter.
 var em = sync.OnceValue(func() pt {
@@ -70,15 +85,19 @@ var em = sync.OnceValue(func() pt {
 // outline is the letter's contours at the letters' size on a tile of side
 // s, y up. False when the face has no outline for the letter.
 func outline(letter rune, s float64) ([]contour, bool) {
-	cs, x0, _, x1, _, ok := glyph(letter)
+	cs, x0, y0, x1, y1, ok := glyph(letter)
 	if !ok {
 		return nil, false
 	}
 	k := letterWidth * s / em().x
-	if w := k * (x1 - x0); w > widest*s {
-		k *= widest * s / w
-	}
 	ox, oy := s/2-k*(x0+x1)/2, s/2-k*em().y/2
+	m := frameInset * s
+	dx, wide := seat(ox+k*x0, ox+k*x1, m, s-m)
+	dy, tall := seat(oy+k*y0, oy+k*y1, m, s-m)
+	if !wide || !tall {
+		return nil, false
+	}
+	ox, oy = ox+dx, oy+dy
 	fit := func(q pt) pt { return pt{ox + k*q.x, oy + k*q.y} }
 	for i := range cs {
 		for j, o := range cs[i].ops {
@@ -229,7 +248,7 @@ func (v *weaving) width(i int) float64 {
 // outline for it.
 func weave(letter rune, seed uint32) *weaving {
 	const S = tileSide
-	m := 0.07 * S
+	m := frameInset * S
 	cs, ok := outline(letter, S)
 	if !ok {
 		return nil
