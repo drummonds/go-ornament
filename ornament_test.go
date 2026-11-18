@@ -167,6 +167,19 @@ func TestTheMarginsStemsNarrowAsTheyDivide(t *testing.T) {
 				}
 			}
 		}
+		stalks := 0
+		for _, d := range all[len(stems):] {
+			if d.w0 != stalkW0 {
+				continue
+			}
+			stalks++
+			if d.w0 > tip {
+				t.Errorf("seed %d: a stalk %g cm wide; the thinnest branch tip is %g", seed, d.w0, tip)
+			}
+		}
+		if stalks == 0 {
+			t.Fatalf("seed %d: no stalk drawn", seed)
+		}
 		if branches < len(branchesOf()) {
 			t.Fatalf("seed %d: %d stems found leaving a main stem, want the %d branches", seed, branches, len(branchesOf()))
 		}
@@ -177,8 +190,8 @@ func branchesOf() []branchTo { return branches }
 
 // The stems the motifs bring are ribbons of florilegium's widths times the
 // pen: a tendril 0.025 to 0.008 cm, a sprig's 0.03 to 0.01, and the stalks
-// of a spray and of a pair of bells hairlines no wider than a branch's tip,
-// 0.014; never a line of the canvas's, which is ten times its width.
+// of a spray and of a pair of bells hairlines of 0.011 to 0.007, under any
+// branch's tip; never a line of the canvas's, which is ten times its width.
 func TestAMotifsStemsAreItsWidthTimesThePen(t *testing.T) {
 	for _, pen := range []float64{1, 1.8} {
 		for _, c := range []struct {
@@ -189,8 +202,8 @@ func TestAMotifsStemsAreItsWidthTimesThePen(t *testing.T) {
 		}{
 			{"tendril", 0.025, 0.008, 1, false},
 			{"sprig", 0.03, 0.01, 1, false},
-			{"blossoms", 0.012, 0.008, 2, true},
-			{"bells", 0.012, 0.008, 1, true},
+			{"blossoms", 0.011, 0.007, 2, true},
+			{"bells", 0.011, 0.007, 1, true},
 		} {
 			var svg []byte
 			got := stemsOf(func(cv *canvas) {

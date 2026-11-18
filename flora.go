@@ -541,10 +541,13 @@ func (c *canvas) stem(pts []pt, w0, w1 float64) {
 }
 
 // stalk is the hairline stem of one flower of a spray, along a cubic: a
-// ribbon thinner than the tip of the branch the spray sits on, 0.014 cm
-// (story 219; it was a line of the canvas's, 1.2 mm wide).
+// ribbon thinner than the tip of any branch a spray sits on, which is 0.014
+// cm and 0.0116 on the thinnest stem (story 219; it was a line of the
+// canvas's, 1.2 mm wide).
+const stalkW0, stalkW1 = 0.011, 0.007
+
 func (c *canvas) stalk(p0, p1, p2, p3 pt) {
-	c.stem(sample(bezier3(p0, p1, p2, p3), 6), 0.012*c.pen, 0.008*c.pen)
+	c.stem(sample(bezier3(p0, p1, p2, p3), 6), stalkW0*c.pen, stalkW1*c.pen)
 }
 
 // branchPath is the path of a branch from a stem point s, whose stem runs
