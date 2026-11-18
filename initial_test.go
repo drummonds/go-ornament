@@ -92,22 +92,43 @@ func TestInitialIsTwoMasks(t *testing.T) {
 	}
 }
 
-// The second ink is the flowers' eyes and stamens: every mark in it is
-// lifted out of the first, the same path in black, so the inks do not mix;
-// a tile has at least an eye for each flower.
-func TestInitialSecondInkIsLiftedOutOfTheFirst(t *testing.T) {
+// The second ink is a dash, not a rule: a flower has its eye and stamens
+// in it or in the first ink, by the seed, and across a few tiles both
+// happen. A blossom in it has two marks, its stamens and its eye, a floret
+// its eye; every mark is lifted out of the first ink, the same path in
+// black, so the inks do not mix.
+func TestInitialSecondInkIsADash(t *testing.T) {
 	marks := regexp.MustCompile(`<path d="([^"]+)"/>`)
-	for _, letter := range "HOM" {
-		ink, second, _ := Initial(letter, 3)
-		found := marks.FindAllSubmatch(second, -1)
-		if n := len(weave(letter, 3).blooms); len(found) < n {
-			t.Errorf("%q: %d marks in the second ink for %d flowers", letter, len(found), n)
-		}
-		for _, m := range found {
-			if !bytes.Contains(ink, []byte(`<path fill="#000" d="`+string(m[1])+`"/>`)) {
-				t.Errorf("%q: a mark of the second ink is not lifted out of the first: %s", letter, m[1])
+	copper, plain := 0, 0
+	for _, letter := range "HOMAS" {
+		for seed := uint32(0); seed < 4; seed++ {
+			want := 0
+			for _, b := range weave(letter, seed).blooms {
+				switch {
+				case !b.copper:
+					plain++
+				case b.blossom:
+					copper++
+					want += 2
+				default:
+					copper++
+					want++
+				}
+			}
+			ink, second, _ := Initial(letter, seed)
+			found := marks.FindAllSubmatch(second, -1)
+			if len(found) != want {
+				t.Errorf("%q seed %d: %d marks in the second ink, want %d", letter, seed, len(found), want)
+			}
+			for _, m := range found {
+				if !bytes.Contains(ink, []byte(`<path fill="#000" d="`+string(m[1])+`"/>`)) {
+					t.Errorf("%q seed %d: a mark of the second ink is not lifted out of the first: %s", letter, seed, m[1])
+				}
 			}
 		}
+	}
+	if copper == 0 || plain == 0 {
+		t.Errorf("%d flowers with copper and %d without: want some of each", copper, plain)
 	}
 }
 

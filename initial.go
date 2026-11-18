@@ -191,14 +191,16 @@ type vineLeaf struct {
 }
 
 // A bloom is a flower in a gap: its centre and radius, the point of the vine
-// its stalk comes from (nil when the vine is far), and whether it is a
-// blossom or a floret, round or a star.
+// its stalk comes from (nil when the vine is far), whether it is a
+// blossom or a floret, round or a star, and whether its eye and stamens
+// are in the second ink.
 type bloom struct {
 	at      pt
 	r       float64
 	stalk   *pt
 	blossom bool
 	star    bool
+	copper  bool
 }
 
 // inside reports whether p is on the letter, by the even-odd rule.
@@ -353,6 +355,7 @@ func weave(letter rune, seed uint32) *weaving {
 		}
 		b.blossom = b.r > 0.07*S && len(v.blooms) < 2
 		b.star = r.chance(0.5)
+		b.copper = r.chance(0.5)
 		v.blooms = append(v.blooms, b)
 	}
 
@@ -398,7 +401,6 @@ func (c *canvas) strand(pts []pt, w0, w1 float64) {
 func (v *weaving) draw() *canvas {
 	S, m, r := v.side, v.inset, v.paint
 	c := newCanvas(S)
-	c.second = true
 	n := len(v.vine)
 
 	// the ground: a pale glaze and a double frame
@@ -489,11 +491,13 @@ func (v *weaving) draw() *canvas {
 		rr := r.fork()
 		c.push()
 		c.translate(b.at.x, b.at.y)
+		c.second = b.copper
 		if b.blossom {
 			c.blossom(rr, b.r)
 		} else {
 			c.floret(rr, b.r*0.8, b.star)
 		}
+		c.second = false
 		c.pop()
 	}
 	return c
