@@ -47,22 +47,65 @@ type outlineOp struct {
 	a, b, c pt
 }
 
-// outline is the letter's contours scaled to fit a box h tall and w wide
-// centred on at, y up. False when the face has no outline for the letter.
-func outline(letter rune, at pt, h, w float64) ([]contour, bool) {
+// The letters are one size: every one is scaled as the M is, which is as
+// wide as letterWidth of the tile, so the capitals stand the same height
+// whatever their width. A letter is centred across the tile by its own
+// outline and stands on a common baseline, the capitals' height centred up
+// the tile, an accent rising above and a tail hanging below. One wider than
+// widest of the tile (an Æ, a W in some faces) is drawn smaller to fit.
+const (
+	letterWidth = 0.7
+	widest      = 0.8
+)
+
+// em is the M's width and height in font units: the measure of every letter.
+var em = sync.OnceValue(func() pt {
+	_, x0, y0, x1, y1, ok := glyph('M')
+	if !ok {
+		panic("ornament: the embedded face has no M")
+	}
+	return pt{x1 - x0, y1 - y0}
+})
+
+// outline is the letter's contours at the letters' size on a tile of side
+// s, y up. False when the face has no outline for the letter.
+func outline(letter rune, s float64) ([]contour, bool) {
+	cs, x0, _, x1, _, ok := glyph(letter)
+	if !ok {
+		return nil, false
+	}
+	k := letterWidth * s / em().x
+	if w := k * (x1 - x0); w > widest*s {
+		k *= widest * s / w
+	}
+	ox, oy := s/2-k*(x0+x1)/2, s/2-k*em().y/2
+	fit := func(q pt) pt { return pt{ox + k*q.x, oy + k*q.y} }
+	for i := range cs {
+		for j, o := range cs[i].ops {
+			cs[i].ops[j] = outlineOp{op: o.op, a: fit(o.a), b: fit(o.b), c: fit(o.c)}
+		}
+		for j, q := range cs[i].poly {
+			cs[i].poly[j] = fit(q)
+		}
+	}
+	return cs, true
+}
+
+// glyph is the letter's contours in font units, y up from the baseline,
+// and their bounds. False when the face has no outline for the letter.
+func glyph(letter rune) (cs []contour, x0, y0, x1, y1 float64, ok bool) {
 	f := face()
 	var buf sfnt.Buffer
 	idx, err := f.GlyphIndex(&buf, letter)
 	if err != nil || idx == 0 {
-		return nil, false
+		return
 	}
 	segs, err := f.LoadGlyph(&buf, idx, fixed.I(int(f.UnitsPerEm())), nil)
 	if err != nil || len(segs) == 0 {
-		return nil, false
+		return
 	}
 	// font units, y up (sfnt gives y down)
 	p := func(q fixed.Point26_6) pt { return pt{float64(q.X) / 64, -float64(q.Y) / 64} }
-	var cs []contour
 	var cur *contour
 	var last pt
 	for _, sg := range segs {
@@ -102,27 +145,16 @@ func outline(letter rune, at pt, h, w float64) ([]contour, bool) {
 		}
 	}
 
-	x0, y0, x1, y1 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	x0, y0, x1, y1 = math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
 	for _, c := range cs {
 		for _, q := range c.poly {
 			x0, y0, x1, y1 = math.Min(x0, q.x), math.Min(y0, q.y), math.Max(x1, q.x), math.Max(y1, q.y)
 		}
 	}
 	if x1-x0 < 1 || y1-y0 < 1 {
-		return nil, false
+		return nil, 0, 0, 0, 0, false
 	}
-	k := math.Min(h/(y1-y0), w/(x1-x0))
-	ox, oy := at.x-k*(x0+x1)/2, at.y-k*(y0+y1)/2
-	fit := func(q pt) pt { return pt{ox + k*q.x, oy + k*q.y} }
-	for i := range cs {
-		for j, o := range cs[i].ops {
-			cs[i].ops[j] = outlineOp{op: o.op, a: fit(o.a), b: fit(o.b), c: fit(o.c)}
-		}
-		for j, q := range cs[i].poly {
-			cs[i].poly[j] = fit(q)
-		}
-	}
-	return cs, true
+	return cs, x0, y0, x1, y1, true
 }
 
 // A weaving is an initial laid out and not yet painted: the letter, the
@@ -196,7 +228,7 @@ func (v *weaving) width(i int) float64 {
 func weave(letter rune, seed uint32) *weaving {
 	const S = tileSide
 	m := 0.07 * S
-	cs, ok := outline(letter, pt{S * 0.5, S * 0.47}, S*0.66, S*0.7)
+	cs, ok := outline(letter, S)
 	if !ok {
 		return nil
 	}
@@ -354,10 +386,19 @@ const (
 	trueBP     = bpPerCM / 10 // a width in cm, as the canvas's stroke wants it
 )
 
-// svg paints the weaving.
-func (v *weaving) svg() []byte {
+// strand paints a stretch of the vine: a tapered ribbon in the ink at its
+// darkest, a shade deeper than the flora's stems, so that it reads against
+// the letter where it passes over with nothing parting them.
+func (c *canvas) strand(pts []pt, w0, w1 float64) {
+	c.smooth(ribbon(pts, func(t float64) float64 { return lerp(w0, w1, t) }), true, 1)
+	c.fill(1)
+}
+
+// draw paints the weaving, in two inks.
+func (v *weaving) draw() *canvas {
 	S, m, r := v.side, v.inset, v.paint
 	c := newCanvas(S)
+	c.second = true
 	n := len(v.vine)
 
 	// the ground: a pale glaze and a double frame
@@ -375,7 +416,7 @@ func (v *weaving) svg() []byte {
 
 	// the vine, whole, under the letter
 	c.layer(lyStem)
-	c.stem(v.vine, v.w0, v.w1)
+	c.strand(v.vine, v.w0, v.w1)
 
 	// the letter: the vine under it put out, then wash, granulation, light
 	// lifted out and pooled edges
@@ -383,7 +424,7 @@ func (v *weaving) svg() []byte {
 	c.trace(v.letter)
 	letter := c.define()
 	c.liftShape(letter, 1)
-	t0 := r.rangef(0.10, 0.16) // a shade deeper than florilegium's: one ink has to carry the letter against the flowers
+	t0 := r.rangef(0.22, 0.28) // a shade paler than florilegium's, so the vine reads on it
 	c.fillShape(letter, c.tone(t0))
 	c.clipShape(letter)
 	c.mottle(r, 0, 0, S, S, 22, S*0.06, t0-0.12, t0+0.2, 20)
@@ -400,7 +441,8 @@ func (v *weaving) svg() []byte {
 	c.strokeShape(letter, 0.35*initialPen, c.tone(0.04)*0.7)
 
 	// the strands that pass over: drawn again on top of the letter, inside
-	// its outline only, a thin halo of paper parting them from it
+	// its outline only. florilegium parts them from it with a halo of paper;
+	// here the vine is darker than the letter and needs none.
 	c.layer(lyAiry)
 	for _, rn := range v.runs {
 		if !rn.over {
@@ -409,9 +451,7 @@ func (v *weaving) svg() []byte {
 		a, b := max(0, rn.from-2), min(n-1, rn.to+2)
 		seg := v.vine[a : b+1]
 		c.clipShape(letter)
-		c.smooth(seg, false, 1)
-		c.liftStroke((v.width(a)+v.width(b))/2*trueBP+1.0*initialPen, 1)
-		c.stem(seg, v.width(a), v.width(b))
+		c.strand(seg, v.width(a), v.width(b))
 		c.unclip()
 	}
 
@@ -456,16 +496,19 @@ func (v *weaving) svg() []byte {
 		}
 		c.pop()
 	}
-	return c.svg(S)
+	return c
 }
 
 // Initial draws the decorated initial of letter for seed, a tile the size
-// of Tile's: the same letter and seed draw the same bytes. False when the
-// face has no outline for the letter.
-func Initial(letter rune, seed uint32) ([]byte, bool) {
+// of Tile's, in two inks: ink is the drawing and second the flowers' eyes
+// and stamens, each a mask for the page to colour, the second lifted out
+// of the first so they do not mix. The same letter and seed draw the same
+// bytes. False when the face has no outline for the letter.
+func Initial(letter rune, seed uint32) (ink, second []byte, ok bool) {
 	v := weave(letter, seed)
 	if v == nil {
-		return nil, false
+		return nil, nil, false
 	}
-	return v.svg(), true
+	c := v.draw()
+	return c.svg(v.side), c.svgSecond(v.side), true
 }

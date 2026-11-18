@@ -4,17 +4,19 @@ import (
 	"bytes"
 	"encoding/xml"
 	"io"
+	"math"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 func initial(t *testing.T, letter rune, seed uint32) []byte {
 	t.Helper()
-	svg, ok := Initial(letter, seed)
+	ink, second, ok := Initial(letter, seed)
 	if !ok {
 		t.Fatalf("no initial for %q", letter)
 	}
-	return svg
+	return append(ink, second...)
 }
 
 // The same letter and seed draw the same bytes; another seed grows the
@@ -43,46 +45,114 @@ func TestInitialNeedsAnOutline(t *testing.T) {
 		{'王', false},
 		{' ', false}, // a glyph with no outline
 	} {
-		if _, ok := Initial(c.letter, 1); ok != c.want {
+		if _, _, ok := Initial(c.letter, 1); ok != c.want {
 			t.Errorf("Initial(%q) drawn = %v, want %v", c.letter, ok, c.want)
 		}
 	}
 }
 
-// A square tile, well formed, in the one ink the page's mask reads, with
+// Two square tiles the same size, the drawing and its second ink, each
+// well formed, every mark the ink or a lift so the page can colour it, with
 // the port's notice.
-func TestInitialIsATileInOneInk(t *testing.T) {
+func TestInitialIsTwoMasks(t *testing.T) {
 	for _, letter := range "AOTÉ" {
-		svg := initial(t, letter, 7)
-		if !strings.Contains(string(svg), `viewBox="0 0 40 40"`) {
-			t.Errorf("%q: not a tile 40 mm square", letter)
-		}
-		if !strings.Contains(string(svg), "Kevin Raymond") {
-			t.Errorf("%q: the drawing does not credit florilegium", letter)
-		}
-		dec := xml.NewDecoder(bytes.NewReader(svg))
-		for {
-			tok, err := dec.Token()
-			if err == io.EOF {
-				break
+		ink, second, _ := Initial(letter, 7)
+		for name, svg := range map[string][]byte{"ink": ink, "second": second} {
+			if !strings.Contains(string(svg), `viewBox="0 0 40 40"`) {
+				t.Errorf("%q %s: not a tile 40 mm square", letter, name)
 			}
-			if err != nil {
-				t.Fatalf("%q: %v", letter, err)
+			if !strings.Contains(string(svg), "Kevin Raymond") {
+				t.Errorf("%q %s: the drawing does not credit florilegium", letter, name)
 			}
-			el, ok := tok.(xml.StartElement)
-			if !ok {
-				continue
-			}
-			for _, a := range el.Attr {
-				if a.Name.Local != "fill" && a.Name.Local != "stroke" {
+			dec := xml.NewDecoder(bytes.NewReader(svg))
+			for {
+				tok, err := dec.Token()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Fatalf("%q %s: %v", letter, name, err)
+				}
+				el, ok := tok.(xml.StartElement)
+				if !ok {
 					continue
 				}
-				switch a.Value {
-				case "currentColor", "#000", "none":
-				default:
-					t.Fatalf("%q: <%s %s=%q>: not the ink", letter, el.Name.Local, a.Name.Local, a.Value)
+				for _, a := range el.Attr {
+					if a.Name.Local != "fill" && a.Name.Local != "stroke" {
+						continue
+					}
+					switch a.Value {
+					case "currentColor", "#000", "none":
+					default:
+						t.Fatalf("%q %s: <%s %s=%q>: not the ink", letter, name, el.Name.Local, a.Name.Local, a.Value)
+					}
 				}
 			}
+		}
+	}
+}
+
+// The second ink is the flowers' eyes and stamens: every mark in it is
+// lifted out of the first, the same path in black, so the inks do not mix;
+// a tile has at least an eye for each flower.
+func TestInitialSecondInkIsLiftedOutOfTheFirst(t *testing.T) {
+	marks := regexp.MustCompile(`<path d="([^"]+)"/>`)
+	for _, letter := range "HOM" {
+		ink, second, _ := Initial(letter, 3)
+		found := marks.FindAllSubmatch(second, -1)
+		if n := len(weave(letter, 3).blooms); len(found) < n {
+			t.Errorf("%q: %d marks in the second ink for %d flowers", letter, len(found), n)
+		}
+		for _, m := range found {
+			if !bytes.Contains(ink, []byte(`<path fill="#000" d="`+string(m[1])+`"/>`)) {
+				t.Errorf("%q: a mark of the second ink is not lifted out of the first: %s", letter, m[1])
+			}
+		}
+	}
+}
+
+// bounds is the box round a weaving's letter.
+func bounds(v *weaving) (x0, y0, x1, y1 float64) {
+	x0, y0, x1, y1 = math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	for _, c := range v.letter {
+		for _, p := range c.poly {
+			x0, y0, x1, y1 = math.Min(x0, p.x), math.Min(y0, p.y), math.Max(x1, p.x), math.Max(y1, p.y)
+		}
+	}
+	return
+}
+
+// The letters are one size and centred: the flat-footed capitals stand on
+// one baseline and rise to one height, the M's, whatever their width; each
+// is centred across the tile, and the capitals' height is centred up it. An
+// accent rises above that height and does not shrink its letter.
+func TestInitialLettersAreOneSizeAndCentred(t *testing.T) {
+	const S = tileSide
+	_, foot, _, head := bounds(weave('M', 1))
+	if mid := (foot + head) / 2; math.Abs(mid-S/2) > 0.01*S {
+		t.Errorf("the M's middle is %.3f up a tile of %g", mid, S)
+	}
+	for _, letter := range "HTBEIMNLFKDPRZ" {
+		x0, y0, x1, y1 := bounds(weave(letter, 1))
+		if math.Abs(y0-foot) > 0.01*S || math.Abs(y1-head) > 0.01*S {
+			t.Errorf("%q stands from %.3f to %.3f; the M from %.3f to %.3f", letter, y0, y1, foot, head)
+		}
+		if mid := (x0 + x1) / 2; math.Abs(mid-S/2) > 1e-9 {
+			t.Errorf("%q is centred on %.3f across a tile of %g", letter, mid, S)
+		}
+	}
+	_, y0, _, y1 := bounds(weave('E', 1))
+	_, a0, _, a1 := bounds(weave('É', 1))
+	if math.Abs(a0-y0) > 1e-9 || a1 <= y1 {
+		t.Errorf("É stands from %.3f to %.3f; E from %.3f to %.3f: want the same foot and the accent above", a0, a1, y0, y1)
+	}
+	for _, letter := range "ÆŒWMQÅ" { // the wide, the tailed and the tall: all inside the frame
+		x0, y0, x1, y1 := bounds(weave(letter, 1))
+		if m := 0.07 * S; x0 < m || y0 < m || x1 > S-m || y1 > S-m {
+			t.Errorf("%q reaches %.2f,%.2f to %.2f,%.2f: outside the frame", letter, x0, y0, x1, y1)
+		}
+		if w := x1 - x0; w > 0.8*S+1e-9 {
+			t.Errorf("%q is %.2f wide, more than four fifths of the tile", letter, w)
 		}
 	}
 }

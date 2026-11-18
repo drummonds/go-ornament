@@ -275,8 +275,16 @@ func (c *canvas) blossom(r *rng, rr float64) {
 	}
 	c.circle(0, 0, 0.22)
 	c.lift_(0.85)
+	if c.second { // stamens round the eye, a dash of the second ink
+		ph := r.rangef(0, 72)
+		for k := 0; k < 5; k++ {
+			a := (ph + float64(k)*72) * rad
+			c.circle(0.15*math.Cos(a), 0.15*math.Sin(a), 0.035)
+		}
+		c.eye(1)
+	}
 	c.circle(0, 0, 0.09)
-	c.fill(c.tone(0.08))
+	c.eye(c.tone(0.08))
 	c.pop()
 }
 
@@ -310,7 +318,7 @@ func (c *canvas) floret(r *rng, rr float64, star bool) {
 		c.lift_(0.75)
 	}
 	c.circle(0, 0, 0.16*rr)
-	c.fill(c.tone(0.05))
+	c.eye(c.tone(0.05))
 }
 
 // lily is a star of six pointed, recurved petals seen at a tilt, squashed
