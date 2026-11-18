@@ -123,3 +123,96 @@ func TestABranchIsNoWiderThanItsStem(t *testing.T) {
 		t.Fatalf("%d branches capped, %d not: the composition should have both", capped, full)
 	}
 }
+
+// drawn is a stem as the canvas was asked to draw it.
+type drawn struct {
+	pts    []pt
+	w0, w1 float64
+}
+
+// stemsOf is every stem a drawing asks the canvas for, in order.
+func stemsOf(draw func(c *canvas)) []drawn {
+	c := newCanvas(height)
+	var out []drawn
+	c.onStem = func(pts []pt, w0, w1 float64) { out = append(out, drawn{pts, w0, w1}) }
+	draw(c)
+	return out
+}
+
+// In the margin as drawn, no stem leaves another wider than that one is
+// there: each branch against the main stem it leaves, and the stalks of a
+// spray against the thinnest branch tip (story 219). The main stems are
+// the first three drawn.
+func TestTheMarginsStemsNarrowAsTheyDivide(t *testing.T) {
+	for seed := uint32(1); seed <= 3; seed++ {
+		var all []drawn
+		margin(seed, func(pts []pt, w0, w1 float64) { all = append(all, drawn{pts, w0, w1}) })
+		mains := all[:len(stems)]
+		branches, tip := 0, math.Inf(1)
+		for _, d := range all[len(stems):] {
+			if d.w1 > d.w0 {
+				t.Errorf("seed %d: a stem widens, %g to %g", seed, d.w0, d.w1)
+			}
+			for _, m := range mains {
+				s, tot := arclen(m.pts)
+				for i, p := range m.pts {
+					if i == 0 || math.Hypot(p.x-d.pts[0].x, p.y-d.pts[0].y) > 1e-9 {
+						continue
+					}
+					branches++
+					tip = math.Min(tip, d.w1)
+					if parent := lerp(m.w0, m.w1, s[i]/tot); d.w0 > parent+1e-12 {
+						t.Errorf("seed %d: a branch leaves %g cm wide a stem %g wide there", seed, d.w0, parent)
+					}
+				}
+			}
+		}
+		if branches < len(branchesOf()) {
+			t.Fatalf("seed %d: %d stems found leaving a main stem, want the %d branches", seed, branches, len(branchesOf()))
+		}
+	}
+}
+
+func branchesOf() []branchTo { return branches }
+
+// The stems the motifs bring are ribbons of florilegium's widths times the
+// pen: a tendril 0.025 to 0.008 cm, a sprig's 0.03 to 0.01, and the stalks
+// of a spray and of a pair of bells hairlines no wider than a branch's tip,
+// 0.014; never a line of the canvas's, which is ten times its width.
+func TestAMotifsStemsAreItsWidthTimesThePen(t *testing.T) {
+	for _, pen := range []float64{1, 1.8} {
+		for _, c := range []struct {
+			motif    string
+			w0, w1   float64
+			atLeast  int
+			hairline bool
+		}{
+			{"tendril", 0.025, 0.008, 1, false},
+			{"sprig", 0.03, 0.01, 1, false},
+			{"blossoms", 0.012, 0.008, 2, true},
+			{"bells", 0.012, 0.008, 1, true},
+		} {
+			var svg []byte
+			got := stemsOf(func(cv *canvas) {
+				cv.pen = pen
+				cv.translate(3, 3)
+				motifs[c.motif].draw(cv, newRNG(5), 1)
+				svg = cv.svg(width)
+			})
+			if len(got) < c.atLeast {
+				t.Errorf("%s: %d stems drawn, want at least %d", c.motif, len(got), c.atLeast)
+			}
+			for _, d := range got {
+				if math.Abs(d.w0-c.w0*pen) > 1e-12 || math.Abs(d.w1-c.w1*pen) > 1e-12 {
+					t.Errorf("%s at pen %g: a stem %g to %g, want %g to %g", c.motif, pen, d.w0, d.w1, c.w0*pen, c.w1*pen)
+				}
+				if c.hairline && pen == 1 && d.w0 > 0.014 {
+					t.Errorf("%s: a stalk %g cm wide, wider than a branch's tip", c.motif, d.w0)
+				}
+			}
+			if c.motif == "tendril" && bytes.Contains(svg, []byte("stroke-width")) {
+				t.Errorf("a tendril is drawn with a line:\n%s", svg)
+			}
+		}
+	}
+}

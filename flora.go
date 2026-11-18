@@ -533,8 +533,18 @@ func (c *canvas) leaflet(r *rng, bend float64) {
 // out ten times their width, which made every thin stem, a branch, a
 // sprig's, a tendril, thicker than the stem it grew from.
 func (c *canvas) stem(pts []pt, w0, w1 float64) {
+	if c.onStem != nil {
+		c.onStem(pts, w0, w1)
+	}
 	c.smooth(ribbon(pts, func(t float64) float64 { return lerp(w0, w1, t) }), true, 1)
 	c.fill(c.tone(0.07))
+}
+
+// stalk is the hairline stem of one flower of a spray, along a cubic: a
+// ribbon thinner than the tip of the branch the spray sits on, 0.014 cm
+// (story 219; it was a line of the canvas's, 1.2 mm wide).
+func (c *canvas) stalk(p0, p1, p2, p3 pt) {
+	c.stem(sample(bezier3(p0, p1, p2, p3), 6), 0.012*c.pen, 0.008*c.pen)
 }
 
 // branchPath is the path of a branch from a stem point s, whose stem runs
@@ -598,9 +608,7 @@ func (c *canvas) blossoms(r *rng, s float64) {
 			d *= r.rangef(0.85, 1.1)
 		}
 		x, y := d*math.Sin(a*rad), d*math.Cos(a*rad)
-		c.moveTo(pt{0, 0})
-		c.curveTo(pt{0, d * 0.4}, pt{x * 0.6, y * 0.7}, pt{x, y})
-		c.stroke(0.35, c.tone(0.1))
+		c.stalk(pt{0, 0}, pt{0, d * 0.4}, pt{x * 0.6, y * 0.7}, pt{x, y})
 		c.push()
 		c.translate(x, y)
 		c.blossom(r, s*r.rangef(0.38, 0.5))

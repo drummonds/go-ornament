@@ -267,8 +267,9 @@ type canvas struct {
 	sx, sy int // the current subpath's start
 	defs   []string
 	clips  int
-	lift   float64 // paler: tone t -> t + (1-t)*lift, for ghosts
-	pen    float64 // how many times the margin's width a motif's own stem (a sprig's, a tendril) is drawn
+	lift   float64                        // paler: tone t -> t + (1-t)*lift, for ghosts
+	pen    float64                        // how many times the margin's width a motif's own stem (a sprig's, a tendril, a spray's stalks) is drawn
+	onStem func(pts []pt, w0, w1 float64) // told of every stem drawn, for the tests
 }
 
 func newCanvas(height float64) *canvas {

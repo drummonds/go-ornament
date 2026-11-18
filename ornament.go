@@ -134,9 +134,7 @@ var motifs = map[string]motif{
 		draw: func(c *canvas, r *rng, s float64) {
 			c.rotate(180)
 			c.bud(r, 0.8*s)
-			c.moveTo(pt{0, 0})
-			c.curveTo(pt{-0.15 * s, -0.25 * s}, pt{-0.4 * s, -0.25 * s}, pt{-0.5 * s, -0.1 * s})
-			c.stroke(0.35, c.tone(0.1))
+			c.stalk(pt{0, 0}, pt{-0.15 * s, -0.25 * s}, pt{-0.4 * s, -0.25 * s}, pt{-0.5 * s, -0.1 * s})
 			c.translate(-0.5*s, -0.1*s)
 			c.bud(r, 0.6*s)
 		}},
@@ -176,8 +174,12 @@ func branchWidth(st stemSpec, f float64) (w0, w1 float64) {
 }
 
 // Margin draws the ornament for seed: the same seed draws the same bytes.
-func Margin(seed uint32) []byte {
+func Margin(seed uint32) []byte { return margin(seed, nil) }
+
+// margin is Margin, telling onStem of every stem as it is drawn.
+func margin(seed uint32, onStem func(pts []pt, w0, w1 float64)) []byte {
 	c := newCanvas(height)
+	c.onStem = onStem
 	r := newRNG(seed*7919 + 17)
 	jit := r.fork()
 
