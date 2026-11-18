@@ -527,14 +527,12 @@ func (c *canvas) leaflet(r *rng, bend float64) {
 
 // ---------------------------------------------------------------- stems and sprays
 
-// stem is a tapered stem along pts (local cm), w0 wide at the base and w1 at the tip.
+// stem is a tapered stem along pts (local cm), w0 wide at the base and w1 at
+// the tip: a ribbon of that width however thin (story 219). florilegium
+// strokes a stem under 0.7 bp as an even line; this canvas's strokes come
+// out ten times their width, which made every thin stem, a branch, a
+// sprig's, a tendril, thicker than the stem it grew from.
 func (c *canvas) stem(pts []pt, w0, w1 float64) {
-	wbp := (w0 + w1) / 2 * c.unit() * bpPerCM
-	if wbp < 0.7 {
-		c.smooth(pts, false, 1)
-		c.stroke(wbp, c.tone(0.07))
-		return
-	}
 	c.smooth(ribbon(pts, func(t float64) float64 { return lerp(w0, w1, t) }), true, 1)
 	c.fill(c.tone(0.07))
 }
@@ -567,7 +565,7 @@ func (c *canvas) sprig(r *rng, l float64) {
 		v := float64(i) / 12
 		pts = append(pts, pt{bend * v * v * l, v * l})
 	}
-	c.stem(pts, 0.03, 0.01)
+	c.stem(pts, 0.03*c.pen, 0.01*c.pen)
 	side := 1.0
 	for i := 2; i < 11; i += 2 {
 		p := pts[i]
@@ -630,5 +628,5 @@ func (c *canvas) tendril(r *rng, s float64) {
 		rr := s * (1 - 0.8*t)
 		pts = append(pts, pt{side * (rr*math.Sin(a) + s*0.4*t), s - rr*math.Cos(a)})
 	}
-	c.stem(pts, 0.025, 0.008)
+	c.stem(pts, 0.025*c.pen, 0.008*c.pen)
 }

@@ -146,17 +146,24 @@ var motifs = map[string]motif{
 
 // at is the point along a polyline at fraction f of its length, with the unit tangent.
 func at(pts []pt, f float64) (p, tangent pt) {
+	p, tangent, _ = where(pts, f)
+	return p, tangent
+}
+
+// where is at, and the fraction of the length the point is really at: the
+// first of pts at or past f.
+func where(pts []pt, f float64) (p, tangent pt, frac float64) {
 	s, tot := arclen(pts)
 	want := f * tot
 	for i := 1; i < len(pts); i++ {
 		if s[i] >= want {
 			tx, ty := norm(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y)
-			return pts[i], pt{tx, ty}
+			return pts[i], pt{tx, ty}, s[i] / tot
 		}
 	}
 	n := len(pts)
 	tx, ty := norm(pts[n-1].x-pts[n-2].x, pts[n-1].y-pts[n-2].y)
-	return pts[n-1], pt{tx, ty}
+	return pts[n-1], pt{tx, ty}, 1
 }
 
 // branchWidth is the base and tip width of a branch leaving st at the
@@ -248,7 +255,7 @@ func Margin(seed uint32) []byte {
 
 	// branches and their motifs
 	for _, b := range branches {
-		s, t := at(grown[b.stem], b.at)
+		s, t, frac := where(grown[b.stem], b.at)
 		px, py := b.x+jit.sym(0.1), b.y+jit.sym(0.1)
 		m := motifs[b.motif]
 		dx, dy := norm(px-s.x, py-s.y)
@@ -260,7 +267,7 @@ func Margin(seed uint32) []byte {
 			axis = pt{dx, -0.3}
 		}
 		bpts := branchPath(jit, s, t, o, axis)
-		w0, w1 := branchWidth(stems[b.stem], b.at)
+		w0, w1 := branchWidth(stems[b.stem], frac)
 		c.layer(lyStem)
 		c.stem(bpts, w0, w1)
 		if math.Hypot(o.x-s.x, o.y-s.y) > 1.0 {

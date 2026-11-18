@@ -3,6 +3,7 @@ package ornament
 import (
 	"bytes"
 	"encoding/xml"
+	"math"
 	"strings"
 	"testing"
 )
@@ -89,18 +90,36 @@ func TestMarginCarriesTheLicence(t *testing.T) {
 	}
 }
 
-// A branch leaves its stem no wider than the stem is there, and narrows
-// to its motif (story 219).
+// A branch leaves its stem no wider than the stem is where it really
+// leaves, the first point of the grown stem at or past the fraction asked
+// for, and narrows to its motif (story 219). florilegium's 0.035 cm where
+// the stem is wider than that.
 func TestABranchIsNoWiderThanItsStem(t *testing.T) {
+	capped, full := 0, 0
 	for _, b := range branches {
 		st := stems[b.stem]
-		parent := lerp(st.w0, st.w1, b.at)
-		w0, w1 := branchWidth(st, b.at)
-		if w0 > parent {
-			t.Errorf("the %s's branch leaves stem %d at %.2f %g cm wide; the stem is %g there", b.motif, b.stem, b.at, w0, parent)
+		_, _, frac := where(catmull(st.pts, 5), b.at)
+		if frac < b.at || frac > 1 {
+			t.Fatalf("the branch asked for at %g leaves at %g", b.at, frac)
 		}
-		if w1 >= w0 {
-			t.Errorf("the %s's branch does not narrow: %g to %g", b.motif, w0, w1)
+		parent := lerp(st.w0, st.w1, frac)
+		w0, w1 := branchWidth(st, frac)
+		switch {
+		case parent >= 0.035 && w0 != 0.035:
+			t.Errorf("the %s's branch leaves stem %d, %g wide there, %g wide; want 0.035", b.motif, b.stem, parent, w0)
+		case parent < 0.035 && w0 != parent:
+			t.Errorf("the %s's branch leaves stem %d, %g wide there, %g wide; want the stem's width", b.motif, b.stem, parent, w0)
 		}
+		if math.Abs(w1-0.4*w0) > 1e-12 {
+			t.Errorf("the %s's branch narrows from %g to %g; want two fifths", b.motif, w0, w1)
+		}
+		if parent < 0.035 {
+			capped++
+		} else {
+			full++
+		}
+	}
+	if capped == 0 || full == 0 {
+		t.Fatalf("%d branches capped, %d not: the composition should have both", capped, full)
 	}
 }

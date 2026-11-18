@@ -3,6 +3,9 @@ package ornament
 import (
 	"bytes"
 	"encoding/xml"
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -46,5 +49,58 @@ func TestGrowIsSVGOfTheVine(t *testing.T) {
 	odd.Motifs = append(odd.Motifs, Motif{Kind: "cabbage", X: 1, Y: 1, Angle: 90, Size: 1})
 	if !bytes.Equal(Grow(odd, 1), svg) {
 		t.Error("an unknown kind changed the drawing")
+	}
+}
+
+// extent is how far the one filled path of svg reaches down the page, mm.
+func extent(t *testing.T, svg []byte) float64 {
+	t.Helper()
+	m := regexp.MustCompile(`<path fill-opacity="[^"]*" d="M([-\d.]+) ([-\d.]+)([^"]*)"/>`).FindSubmatch(svg)
+	if m == nil {
+		t.Fatalf("no filled path in:\n%s", svg)
+	}
+	y, _ := strconv.ParseFloat(string(m[2]), 64)
+	lo, hi := y, y
+	for _, cmd := range regexp.MustCompile(`[lc][^lcZ]*`).FindAllString(string(m[3]), -1) {
+		nums := regexp.MustCompile(`-?\d*\.?\d+`).FindAllString(cmd[1:], -1)
+		dy, _ := strconv.ParseFloat(nums[len(nums)-1], 64) // the last pair is the move to the next point
+		y += dy
+		lo, hi = math.Min(lo, y), math.Max(hi, y)
+	}
+	return hi - lo
+}
+
+// A stem is drawn as wide as it is said to be, however thin: a level
+// stem's ink reaches no further down the page than its width, and it is a
+// filled ribbon, never a line of the canvas's (story 219: a thin stem was
+// stroked ten times its width, thicker than the stem it grew from).
+func TestAStemIsDrawnAtItsWidth(t *testing.T) {
+	for _, w := range []float64{0.2, 0.05, 0.02, 0.01} { // cm, the last three under florilegium's 0.7 bp
+		v := Vine{Width: 6, Height: 2, Stems: []Stem{{Pts: []Pt{{1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}}, W0: w, W1: w}}}
+		svg := Grow(v, 1)
+		if bytes.Contains(svg, []byte("stroke-width")) {
+			t.Errorf("a stem %g cm wide is drawn as a line:\n%s", w, svg)
+			continue
+		}
+		if got, want := extent(t, svg), w*10; got > want+0.25 { // mm; the path is written to a tenth
+			t.Errorf("a stem %g mm wide is drawn %g mm deep", want, got)
+		}
+	}
+}
+
+// The pen thickens the stems the motifs bring, a tendril's and a sprig's,
+// and nothing else.
+func TestThePenThickensAMotifsStem(t *testing.T) {
+	tendril := Vine{Width: 4, Height: 4, Motifs: []Motif{{Kind: "tendril", X: 2, Y: 1, Angle: 90, Size: 1}}}
+	once, twice := tendril, tendril
+	twice.Pen = 2
+	if bytes.Equal(Grow(once, 1), Grow(twice, 1)) {
+		t.Error("the pen does not change a tendril")
+	}
+	stem := Vine{Width: 4, Height: 4, Stems: []Stem{{Pts: []Pt{{1, 1}, {2, 2}, {3, 1}}, W0: 0.1, W1: 0.05}}}
+	once, twice = stem, stem
+	twice.Pen = 2
+	if !bytes.Equal(Grow(once, 1), Grow(twice, 1)) {
+		t.Error("the pen changes a stem given its own widths")
 	}
 }

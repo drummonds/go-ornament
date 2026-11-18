@@ -11,6 +11,10 @@ type Vine struct {
 	Width, Height float64
 	Stems         []Stem
 	Motifs        []Motif
+	// Pen is how many times the margin's width a motif's own stem (a
+	// sprig's, a tendril) is drawn, for a drawing seen smaller than the
+	// margin; 0 is once.
+	Pen float64
 }
 
 // Pt is a point on the page, cm, y up.
@@ -46,6 +50,9 @@ func Kinds() []string {
 // motif of a kind the flora lacks is left out.
 func Grow(v Vine, seed uint32) []byte {
 	c := newCanvas(v.Height)
+	if v.Pen > 0 {
+		c.pen = v.Pen
+	}
 	r := newRNG(seed*7919 + 17)
 	c.layer(lyStem)
 	for _, s := range v.Stems {

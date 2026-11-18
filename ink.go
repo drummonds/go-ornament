@@ -268,10 +268,11 @@ type canvas struct {
 	defs   []string
 	clips  int
 	lift   float64 // paler: tone t -> t + (1-t)*lift, for ghosts
+	pen    float64 // how many times the margin's width a motif's own stem (a sprig's, a tendril) is drawn
 }
 
 func newCanvas(height float64) *canvas {
-	return &canvas{t: affine{1, 0, 0, 1, 0, 0}, height: height}
+	return &canvas{t: affine{1, 0, 0, 1, 0, 0}, height: height, pen: 1}
 }
 
 func (c *canvas) layer(n int) int { old := c.cur; c.cur = n; return old }
