@@ -270,6 +270,11 @@ type canvas struct {
 	lift   float64                        // paler: tone t -> t + (1-t)*lift, for ghosts
 	pen    float64                        // how many times the margin's width a motif's own stem (a sprig's, a tendril, a spray's stalks) is drawn
 	onStem func(pts []pt, w0, w1 float64) // told of every stem drawn, for the tests
+	// second is set for a drawing in two inks: a flower's eye and stamens
+	// are then lifted out of the first and painted in the second, a file of
+	// its own (svgSecond) that the page masks in copper.
+	second  bool
+	accents []string
 }
 
 func newCanvas(height float64) *canvas {
@@ -441,8 +446,13 @@ func (c *canvas) take() string {
 
 func (c *canvas) put(s string) { c.layers[c.cur] = append(c.layers[c.cur], s) }
 
+// opacity formats an opacity to a hundredth, without its leading nought.
 func opacity(v float64) string {
-	return strings.TrimPrefix(strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64), "0")
+	s := strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64)
+	if s == "0" {
+		return s // not "": SVG reads an empty opacity as opaque
+	}
+	return strings.TrimPrefix(s, "0")
 }
 
 // fill paints the current path in ink (the group's currentColor) at opacity op.
@@ -460,6 +470,25 @@ func (c *canvas) lift_(op float64) {
 func (c *canvas) stroke(w, op float64) {
 	c.put(fmt.Sprintf(`<path fill="none" stroke="currentColor" stroke-width="%s" stroke-opacity="%s" d="%s"/>`,
 		num(w*mmPerBP*10), opacity(op), c.take()))
+}
+
+// eye paints the current path, the eye of a flower or a stamen: in the
+// second ink where the drawing has one, lifted clean out of the first so
+// the two do not mix; else in the first at opacity op.
+func (c *canvas) eye(op float64) {
+	if !c.second {
+		c.fill(op)
+		return
+	}
+	d := c.take()
+	c.put(fmt.Sprintf(`<path fill="#000" d="%s"/>`, d))
+	c.accents = append(c.accents, fmt.Sprintf(`<path d="%s"/>`, d))
+}
+
+// liftShape lifts the ink under a shape, so what is painted in it next is
+// its own tone and nothing beneath shows through.
+func (c *canvas) liftShape(id string, op float64) {
+	c.put(fmt.Sprintf(`<use href="#%s" fill="#000" fill-opacity="%s"/>`, id, opacity(op)))
 }
 
 // define keeps the current path as a shape to paint more than once: an
@@ -494,11 +523,28 @@ func (c *canvas) flood(op, x0, y0, x1, y1 float64) {
 	c.fill(op)
 }
 
+// svgSecond is the drawing's marks in the second ink, the same size as svg:
+// a mask of its own, which the page colours copper.
+func (c *canvas) svgSecond(width float64) []byte {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" style="color:#fff">`, num(width*10), num(c.height*10))
+	b.WriteString(notice)
+	b.WriteString(`<g fill="currentColor">` + "\n")
+	for _, s := range c.accents {
+		b.WriteString(s)
+		b.WriteByte('\n')
+	}
+	b.WriteString("</g>\n</svg>\n")
+	return []byte(b.String())
+}
+
+const notice = "\n<!-- An ornament of life-weaver, a port of florilegium, Copyright (c) 2026 Kevin Raymond, MIT License. One ink: currentColor for the washes, black for the streaks lifted out; the page reads it as a luminance mask. -->\n"
+
 // svg is the drawing, the layers in order, width and height in centimetres.
 func (c *canvas) svg(width float64) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" style="color:#fff">`, num(width*10), num(c.height*10))
-	b.WriteString("\n<!-- An ornament of life-weaver, a port of florilegium, Copyright (c) 2026 Kevin Raymond, MIT License. One ink: currentColor for the washes, black for the streaks lifted out; the page reads it as a luminance mask. -->\n")
+	b.WriteString(notice)
 	b.WriteString("<defs>\n")
 	for _, d := range c.defs {
 		b.WriteString(d)

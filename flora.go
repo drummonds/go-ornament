@@ -275,9 +275,50 @@ func (c *canvas) blossom(r *rng, rr float64) {
 	}
 	c.circle(0, 0, 0.22)
 	c.lift_(0.85)
+	if c.second { // stamens round the eye, a dash of the second ink
+		ph := r.rangef(0, 72)
+		for k := 0; k < 5; k++ {
+			a := (ph + float64(k)*72) * rad
+			c.circle(0.15*math.Cos(a), 0.15*math.Sin(a), 0.035)
+		}
+		c.eye(1)
+	}
 	c.circle(0, 0, 0.09)
-	c.fill(c.tone(0.08))
+	c.eye(c.tone(0.08))
 	c.pop()
+}
+
+// floret is a flower a few millimetres across: five petals, round (a
+// forget-me-not) or pointed (a star), one fill and a dark eye; rr is its
+// radius.
+func (c *canvas) floret(r *rng, rr float64, star bool) {
+	ph := r.rangef(0, 2*math.Pi)
+	for k := 0; k < 5; k++ {
+		a := ph + float64(k)*2*math.Pi/5 + r.sym(0.15)
+		co, s := math.Cos(a), math.Sin(a)
+		l := rr * r.rangef(0.85, 1.1)
+		var pts []pt
+		tension := 1.0
+		if star {
+			w := 0.26
+			pts = []pt{{0, 0}, {0.45 * l, w * l * 0.6}, {l, 0}, {0.45 * l, -w * l * 0.6}}
+			tension = 0.5
+		} else {
+			w := 0.42
+			pts = []pt{{0, 0}, {0.3 * l, w * l}, {0.85 * l, w * l * 0.8}, {l, 0}, {0.85 * l, -w * l * 0.8}, {0.3 * l, -w * l}}
+		}
+		for i, p := range pts {
+			pts[i] = pt{p.x*co - p.y*s, p.x*s + p.y*co}
+		}
+		c.smooth(pts, true, tension)
+	}
+	c.fill(c.tone(r.rangef(0.22, 0.42)))
+	if rr > 0.05 && !c.ghost() {
+		c.circle(0, 0, 0.35*rr)
+		c.lift_(0.75)
+	}
+	c.circle(0, 0, 0.16*rr)
+	c.eye(c.tone(0.05))
 }
 
 // lily is a star of six pointed, recurved petals seen at a tilt, squashed
