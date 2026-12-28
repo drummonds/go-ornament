@@ -8,3 +8,5 @@ remotes:
   - name: github
     forge: github
 release_remote: origin
+maturity:
+  code: 3
