@@ -104,7 +104,7 @@ func TestInitialSecondInkIsADash(t *testing.T) {
 	marks := regexp.MustCompile(`<path d="([^"]+)"/>`)
 	copper, plain := 0, 0
 	for _, letter := range "HOMAS" {
-		for seed := uint32(0); seed < 4; seed++ {
+		for seed := range uint32(4) {
 			want := 0
 			for _, b := range weave(letter, seed).blooms {
 				switch {

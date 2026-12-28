@@ -25,6 +25,7 @@ package ornament
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -143,8 +144,8 @@ func ribbon(pts []pt, width func(float64) float64) []pt {
 		out = append(out, pt{p.x + nrm[i].x*w, p.y + nrm[i].y*w})
 		right[i] = pt{p.x - nrm[i].x*w, p.y - nrm[i].y*w}
 	}
-	for i := len(right) - 1; i >= 0; i-- {
-		out = append(out, right[i])
+	for _, r := range slices.Backward(right) {
+		out = append(out, r)
 	}
 	return out
 }
@@ -155,7 +156,7 @@ func catmull(pts []pt, per int) []pt {
 	var out []pt
 	for i := 0; i < n-1; i++ {
 		p0, p1, p2, p3 := pts[max(i-1, 0)], pts[i], pts[i+1], pts[min(i+2, n-1)]
-		for k := 0; k < per; k++ {
+		for k := range per {
 			t := float64(k) / float64(per)
 			t2, t3 := t*t, t*t*t
 			c := func(a0, a1, a2, a3 float64) float64 {

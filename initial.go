@@ -228,7 +228,7 @@ func (v *weaving) inside(p pt) bool {
 	for _, c := range v.letter {
 		n := len(c.poly)
 		j := n - 1
-		for i := 0; i < n; i++ {
+		for i := range n {
 			a, b := c.poly[i], c.poly[j]
 			if (a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x {
 				in = !in
@@ -260,8 +260,8 @@ func weave(letter rune, seed uint32) *weaving {
 	const N = 36
 	cell := S / N
 	var blocked, free []pt
-	for i := 0; i < N; i++ {
-		for j := 0; j < N; j++ {
+	for i := range N {
+		for j := range N {
 			p := pt{(float64(i) + 0.5) * cell, (float64(j) + 0.5) * cell}
 			if v.inside(p) {
 				blocked = append(blocked, p)

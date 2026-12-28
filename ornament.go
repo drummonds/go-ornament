@@ -8,6 +8,8 @@ package ornament
 // two on the control points), so every seed gets the same garden,
 // differently grown.
 
+import "slices"
+
 import "math"
 
 const (
@@ -205,8 +207,8 @@ func margin(seed uint32, onStem func(pts []pt, w0, w1 float64)) []byte {
 		grown[i] = catmull(cp, 5)
 	}
 	c.layer(lyStem)
-	for i := len(stems) - 1; i >= 0; i-- {
-		c.stem(grown[i], stems[i].w0, stems[i].w1)
+	for i, stem := range slices.Backward(stems) {
+		c.stem(grown[i], stem.w0, stem.w1)
 	}
 	// the scroll at the root
 	var scroll []pt

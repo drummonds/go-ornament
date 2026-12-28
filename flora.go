@@ -7,6 +7,8 @@ package ornament
 // blotches over it, pooling at the edges, pale streaks lifted out, a few
 // fine lines on top.
 
+import "slices"
+
 import "math"
 
 // ---------------------------------------------------------------- washes
@@ -19,7 +21,7 @@ func (c *canvas) speck(x, y, r, a float64) {
 // mottle granulates the wash inside the current clip: n darker and lighter
 // blotches of about size over a box, then fine specks.
 func (c *canvas) mottle(r *rng, x0, y0, x1, y1 float64, n int, size, dark, light float64, specks int) {
-	for i := 0; i < n; i++ {
+	for range n {
 		x, y := r.rangef(x0, x1), r.rangef(y0, y1)
 		rr := size * r.rangef(0.5, 1.4)
 		c.smooth(blob(r, x, y, rr, rr*r.rangef(0.5, 1), 0.35, 7), true, 1)
@@ -30,7 +32,7 @@ func (c *canvas) mottle(r *rng, x0, y0, x1, y1 float64, n int, size, dark, light
 		}
 	}
 	if specks > 0 && !c.ghost() {
-		for i := 0; i < specks; i++ {
+		for range specks {
 			c.speck(r.rangef(x0, x1), r.rangef(y0, y1), size*r.rangef(0.03, 0.08), r.rangef(0, math.Pi))
 		}
 		c.fill(c.tone(dark-0.08) * r.rangef(0.3, 0.5))
@@ -212,7 +214,7 @@ func (c *canvas) heart(r *rng, np int, rr float64) {
 	c.circle(0, 0, 0.13*rr)
 	c.lift_(0.9)
 	if !c.ghost() {
-		for i := 0; i < 8; i++ {
+		for range 8 {
 			a, d := r.rangef(0, 2*math.Pi), r.rangef(0.05, 0.12)*rr
 			c.moveTo(pt{0, 0})
 			c.lineTo(pt{d * math.Cos(a), d * math.Sin(a)})
@@ -235,7 +237,7 @@ func (c *canvas) flower(r *rng, s float64) {
 	if r.chance(0.25) {
 		t0 = r.rangef(0.2, 0.28)
 	}
-	for k := 0; k < np; k++ {
+	for k := range np {
 		c.push()
 		c.rotate(float64(k)*360/np + r.sym(6))
 		sc := r.rangef(0.9, 1.06)
@@ -255,7 +257,7 @@ func (c *canvas) blossom(r *rng, rr float64) {
 	c.scale(rr, rr)
 	c.rotate(r.rangef(0, 72))
 	t0 := r.rangef(0.30, 0.45)
-	for k := 0; k < 5; k++ {
+	for k := range 5 {
 		c.push()
 		c.rotate(float64(k)*72 + r.sym(8))
 		sc := r.rangef(0.9, 1.08)
@@ -277,7 +279,7 @@ func (c *canvas) blossom(r *rng, rr float64) {
 	c.lift_(0.85)
 	if c.second { // stamens round the eye, a dash of the second ink
 		ph := r.rangef(0, 72)
-		for k := 0; k < 5; k++ {
+		for k := range 5 {
 			a := (ph + float64(k)*72) * rad
 			c.circle(0.15*math.Cos(a), 0.15*math.Sin(a), 0.035)
 		}
@@ -293,7 +295,7 @@ func (c *canvas) blossom(r *rng, rr float64) {
 // radius.
 func (c *canvas) floret(r *rng, rr float64, star bool) {
 	ph := r.rangef(0, 2*math.Pi)
-	for k := 0; k < 5; k++ {
+	for k := range 5 {
 		a := ph + float64(k)*2*math.Pi/5 + r.sym(0.15)
 		co, s := math.Cos(a), math.Sin(a)
 		l := rr * r.rangef(0.85, 1.1)
@@ -328,7 +330,7 @@ func (c *canvas) lily(r *rng, s float64) {
 	c.push()
 	c.scale(s, s)
 	t0 := r.rangef(0.3, 0.42)
-	for k := 0; k < 6; k++ {
+	for k := range 6 {
 		a := float64(k)*60 + 30 + r.sym(5)
 		behind := math.Cos(a*rad) > 0 // pointing up the page (local +y after the 90° turn)
 		c.push()
@@ -342,7 +344,7 @@ func (c *canvas) lily(r *rng, s float64) {
 		c.petal(r, petalSpec{pointed: true, tone: tone, noHeart: true})
 		c.pop()
 	}
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		a := r.rangef(0, 2*math.Pi)
 		d := r.rangef(0.35, 0.5)
 		c.moveTo(pt{0, 0})
@@ -556,8 +558,8 @@ func (c *canvas) leaflet(r *rng, bend float64) {
 			sd = 1
 		}
 		hp := append([]pt{}, centre...)
-		for i := len(centre) - 1; i >= 0; i-- {
-			hp = append(hp, pt{centre[i].x + sd*nrm[i].x, centre[i].y + sd*nrm[i].y})
+		for i, c := range slices.Backward(centre) {
+			hp = append(hp, pt{c.x + sd*nrm[i].x, c.y + sd*nrm[i].y})
 		}
 		c.poly(hp, true)
 		c.fill(c.tone(0.08) * 0.3)
