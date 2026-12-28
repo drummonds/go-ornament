@@ -1,0 +1,41 @@
+version: "3"
+
+tasks:
+  fmt:
+    desc: Format Go code
+    cmds:
+      - go fix ./...
+      - gofmt -w .
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - golangci-lint run ./...
+
+  test:
+    desc: Run all tests
+    cmds:
+      - go test -count=1 ./...
+
+  check:
+    desc: Run fmt, vet, lint and test
+    cmds:
+      - task: fmt
+      - task: vet
+      - task: lint
+      - task: test
+
+  deps:tidy:
+    desc: Tidy Go module dependencies
+    cmds:
+      - go mod tidy
+
+  clean:
+    desc: Clean build artifacts
+    cmds:
+      - go clean ./...

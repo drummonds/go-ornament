@@ -1,0 +1,8 @@
+.vscode
+.task
+docs/
+task-plus.local.yaml
+.tp-release-comment
+.tp-release.yml
+.claude/
+.tp-release-inflight
