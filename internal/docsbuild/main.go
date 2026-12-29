@@ -208,7 +208,7 @@ func build(index, dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := taskPlus(tmp, "favicon", "--dir", abs, "--text", "OR", "--color", "#2151bb"); err != nil {
+	if err := taskPlus(tmp, "favicon", "--dir", ".", "--output", abs, "--text", "OR", "--color", "#2151bb"); err != nil {
 		return fmt.Errorf("task-plus favicon: %w", err)
 	}
 	return nil
