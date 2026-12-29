@@ -37,5 +37,6 @@ License (`font/GUST-FONT-LICENSE.txt`).
 
 | | |
 |---|---|
+| Documentation | https://go-ornament.docs.bytestone.uk/ |
 | Source | https://git.bytestone.uk/hum3/go-ornament |
 | Mirror | https://github.com/drummonds/go-ornament |
