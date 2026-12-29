@@ -30,6 +30,11 @@ tasks:
       - task: lint
       - task: test
 
+  docs:build:
+    desc: Draw the pictures and render the docs page into docs/
+    cmds:
+      - go run ./internal/docsbuild
+
   deps:tidy:
     desc: Tidy Go module dependencies
     cmds:

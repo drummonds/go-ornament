@@ -1,6 +1,7 @@
 .vscode
 .task
-docs/
+docs/*
+!docs/stories/
 task-plus.local.yaml
 .tp-release-comment
 .tp-release.yml
