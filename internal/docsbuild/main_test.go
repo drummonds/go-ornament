@@ -116,8 +116,11 @@ func TestTheComparisonShowsBothSchemes(t *testing.T) {
 func TestAnUnknownOrMissingMarkFails(t *testing.T) {
 	prose := read(t, index)
 	for name, bad := range map[string]string{
-		"unknown": prose + "\n<!-- example: nothing -->\n",
-		"missing": strings.Replace(prose, "<!-- example: frame -->", "", 1),
+		"unknown":       prose + "\n<!-- example: nothing -->\n",
+		"missing":       strings.Replace(prose, "<!-- example: frame -->", "", 1),
+		"no kinds":      strings.Replace(prose, "<!-- kinds -->", "", 1),
+		"no comparison": strings.Replace(prose, "<!-- comparison -->", "", 1),
+		"malformed":     prose + "\n<!-- example: Frame -->\n",
 	} {
 		if _, err := expand(bad, specimens()); err == nil {
 			t.Errorf("%s: no error", name)

@@ -113,8 +113,12 @@ func kinds() string {
 
 var marker = regexp.MustCompile(`(?m)^<!-- (example: ([a-z]+)|kinds|comparison) -->$`)
 
+// stray is a comment that looks meant as a mark and is not one.
+var stray = regexp.MustCompile(`<!--\s*(?i:example|kinds|comparison)[^>]*-->`)
+
 // expand puts the specimens, the motif kinds and the comparison where the
-// prose marks them. Every example must be marked, and every mark known.
+// prose marks them. Every example, the kinds and the comparison must be
+// marked, and every mark known.
 func expand(prose string, all map[string][]picture) (string, error) {
 	var failed error
 	used := map[string]bool{}
@@ -138,6 +142,14 @@ func expand(prose string, all map[string][]picture) (string, error) {
 		}
 		return s
 	})
+	for _, m := range []string{"<!-- kinds -->", "<!-- comparison -->"} {
+		if !strings.Contains(prose, m) && failed == nil {
+			failed = fmt.Errorf("index.md lacks %s", m)
+		}
+	}
+	if m := stray.FindString(out); m != "" && failed == nil {
+		failed = fmt.Errorf("index.md has a mark that is not understood: %s", m)
+	}
 	for name := range all {
 		if !used[name] && failed == nil {
 			failed = fmt.Errorf("index.md does not mark the example %q", name)

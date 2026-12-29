@@ -8,7 +8,10 @@
 .dark { --ground: #070d25; --text: #d8e6f9; --draw: #99c0f8; --second: #eea471; }
 :root { color-scheme: light dark; }
 html, body { background-color: var(--ground); color: var(--text); }
-.navbar.is-primary, .navbar.is-primary .navbar-brand > a.navbar-item { background-color: var(--ground); color: var(--text); }
+.navbar.is-primary,
+.navbar.is-primary .navbar-brand > a.navbar-item,
+.navbar.is-primary .navbar-brand > a.navbar-item:hover,
+.navbar.is-primary .navbar-brand > a.navbar-item:focus { background-color: var(--ground); color: var(--text); }
 .breadcrumb li.is-active a, .content h1, .content h2, .content strong { color: var(--text); }
 a, .content a, .breadcrumb a { color: var(--draw); }
 .content a { text-decoration: underline; }
@@ -28,8 +31,8 @@ a, .content a, .breadcrumb a { color: var(--draw); }
 .specimen { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-bottom: 2rem; }
 .specimen .drawn { display: flex; flex-wrap: wrap; gap: 1rem; flex: 1 1 12rem; justify-content: center; }
 .specimen .code { flex: 2 1 24rem; min-width: 0; }
-.specimen.tiles .ornament { width: 9rem; }
-.specimen.tiles .drawn { flex-basis: 19rem; gap: 0; max-width: 18rem; }
+.specimen.tiles .ornament { width: 100%; }
+.specimen.tiles .drawn { display: grid; grid-template-columns: repeat(2, minmax(0, 9rem)); gap: 0; }
 .specimen.vine .drawn { flex-basis: 100%; }
 .comparison { display: flex; flex-wrap: wrap; }
 .comparison > div { display: flex; gap: 1rem; flex: 1 1 18rem; justify-content: center; padding: 1.5rem; background-color: var(--ground); }
@@ -105,8 +108,21 @@ load a mask from a `file:` page.
 }
 ```
 
-For an initial, lay the second mask over the first in a box of its own, with
-the second ink as its colour.
+For an initial, lay the second mask over the first, with the second ink as
+its colour:
+
+```html
+<div class="initial">
+  <div class="ornament" style="mask-image: url(initial.svg)"></div>
+  <div class="ornament second" style="mask-image: url(initial-second.svg)"></div>
+</div>
+```
+
+```css
+.initial { position: relative; width: 12rem; aspect-ratio: 1; }
+.initial .ornament { position: absolute; inset: 0; }
+.initial .second { background-color: #b4662f; }
+```
 
 ## On light and dark
 
